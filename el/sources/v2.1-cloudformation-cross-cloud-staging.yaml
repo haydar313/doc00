@@ -1,0 +1,150 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "CloudFormation Template to allow Azure EL Staging Framework S3 access via an assumed IAM role using Hub IAM roles (Cross-cloud configuration)."
+
+Parameters:
+  IAMRoleName:
+    Type: String
+    Description: "Name of the IAM role. The IAM Role should respect the following naming convention: stla-rol-np-dpm_framework-stage-<custom_name>."
+    Default: "stla-rol-np-dpm_framework-stage-{custom_name}"
+
+  PermissionBoundaryName:
+    Type: String
+    Default: "StlaPermissionBoundary"
+    Description: "Name of the permission boundary (only the name, not the full ARN). Leave empty for no boundary."
+
+  DataSensitivity:
+    Type: String
+    Description: 'Data Sensitivity. "None": non-sensitive, "-C3": restricted, "-PI": personal information'
+    AllowedValues:
+      - ""
+      - "-c3"
+      - "-pi"
+    Default: ""
+
+  S3Bucket:
+    Type: String
+    Description: "S3 bucket name (e.g., my-bucket)"
+
+  S3Prefix:
+    Type: String
+    Description: "S3 prefix within the bucket (e.g., my/data/path). Leave empty if no prefix is required."
+
+  AllowWriteAccess:
+    Type: String
+    Description: "Specify 'true' to allow write access to the S3 bucket, otherwise 'false'"
+    AllowedValues:
+      - "true"
+      - "false"
+    Default: "false"
+  
+  ExternalId:
+    Type: String
+    Description: "External ID required by the calling account to assume this role. The value must be alphanumeric without white space. It can also include the following symbols: (+), (=), (,), (.), (@), (:), (/), (-)."
+    MinLength: 12
+    MaxLength: 1224
+
+Conditions:
+  HasPermissionBoundary: !Not [!Equals [!Ref PermissionBoundaryName, ""]]
+  HasS3Prefix: !Not [!Equals [!Ref S3Prefix, ""]]
+  AllowWriteAccessCondition: !Equals [!Ref AllowWriteAccess, "true"]
+
+Resources:
+  # IAM Role for S3 Access
+  S3AccessRole:
+    Type: "AWS::IAM::Role"
+    Properties:
+      RoleName: !Ref IAMRoleName
+      MaxSessionDuration: 43200
+      PermissionsBoundary: 
+        !If 
+          - HasPermissionBoundary
+          - !Sub "arn:aws:iam::${AWS::AccountId}:policy/${PermissionBoundaryName}"
+          - !Ref "AWS::NoValue"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: "Allow"
+            Principal:
+              AWS: !Sub "arn:aws:iam::975050203056:role/acct-na-9212-edl-s-001-DPM-EL-Azure-AKS-Hub-Role-stage${DataSensitivity}"
+            Action: "sts:AssumeRole"
+            Condition:
+              StringEquals:
+                sts:ExternalId: !Ref ExternalId
+      Policies:
+        - PolicyName: "stla-pol-np-dpm_framework-stage-s3access"
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # Statement for listing the bucket and getting its location
+              - !If 
+                  - HasS3Prefix
+                  - {
+                      "Effect": "Allow",
+                      "Action": [
+                        "s3:ListBucket",
+                        "s3:GetBucketLocation"
+                      ],
+                      "Resource": { "Fn::Sub": "arn:aws:s3:::${S3Bucket}" },
+                      "Condition": {
+                        "StringLike": {
+                          "s3:prefix": [
+                            { "Fn::Sub": "${S3Prefix}/*" }
+                          ]
+                        }
+                      }
+                    }
+                  - {
+                      "Effect": "Allow",
+                      "Action": [
+                        "s3:ListBucket",
+                        "s3:GetBucketLocation"
+                      ],
+                      "Resource": { "Fn::Sub": "arn:aws:s3:::${S3Bucket}" }
+                    }
+              # Statement for getting objects
+              - !If 
+                  - HasS3Prefix
+                  - {
+                      "Effect": "Allow",
+                      "Action": [
+                        "s3:GetObject"
+                      ],
+                      "Resource": { "Fn::Sub": "arn:aws:s3:::${S3Bucket}/${S3Prefix}/*" }
+                    }
+                  - {
+                      "Effect": "Allow",
+                      "Action": [
+                        "s3:GetObject"
+                      ],
+                      "Resource": { "Fn::Sub": "arn:aws:s3:::${S3Bucket}/*" }
+                    }
+              # Optional write access based on the AllowWriteAccess parameter
+              - !If
+                  - AllowWriteAccessCondition
+                  - !If
+                      - HasS3Prefix
+                      - {
+                          "Effect": "Allow",
+                          "Action": [
+                            "s3:PutObject",
+                            "s3:DeleteObject"
+                          ],
+                          "Resource": { "Fn::Sub": "arn:aws:s3:::${S3Bucket}/${S3Prefix}/*" }
+                        }
+                      - {
+                          "Effect": "Allow",
+                          "Action": [
+                            "s3:PutObject",
+                            "s3:DeleteObject"
+                          ],
+                          "Resource": { "Fn::Sub": "arn:aws:s3:::${S3Bucket}/*" }
+                        }
+                  - !Ref "AWS::NoValue"
+
+Outputs:
+  S3AccessRoleARN:
+    Description: "IAM Role ARN"
+    Value: !GetAtt S3AccessRole.Arn
+  ExternalId:
+    Description: "External ID used for the IAM role assumption"
+    Value: !Ref ExternalId

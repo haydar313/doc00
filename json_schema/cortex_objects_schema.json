@@ -1,0 +1,119 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Cortex Objects Deployment Configuration",
+  "description": "Schema for YAML files processed by FmkDeployCortexObjects. Each file declares Cortex objects to deploy (CORTEX SEARCH SERVICE, AGENT, SEMANTIC VIEW, FUNCTION, PROCEDURE).",
+  "type": "object",
+  "required": ["objects"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_]*$",
+      "description": "Default schema name applied to every object that does not specify its own. Optional if the ELT_FRAMEWORK_DOMAIN_NAME environment variable is set."
+    },
+    "mcp_server_name": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]*$",
+      "description": "Top-level MCP server name (e.g. MCP_SERVER_CRM_MAIN_STG). Required when any object sets is_add_into_mcp_server: true. The _STG/_PRD suffix is appended automatically by the framework. When folder_path is provided on any object, the folder name must exactly match this value (case-insensitive)."
+    },
+    "is_deploy_to_prod": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether this config's objects are deployed when --target prod. Defaults to false (prod deployment is opt-in). When false, both deploys and removed-object drops for this file are skipped on prod."
+    },
+    "is_deploy_to_stage": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether this config's objects are deployed when --target stage. Defaults to true (stage deployment is opt-out). When false, both deploys and removed-object drops for this file are skipped on stage."
+    },
+    "objects": {
+      "type": "array",
+      "minItems": 1,
+      "description": "List of Cortex objects to create or replace.",
+      "items": {
+        "$ref": "#/definitions/cortexObject"
+      }
+    }
+  },
+  "definitions": {
+    "cortexObject": {
+      "type": "object",
+      "required": ["object_type"],
+      "additionalProperties": false,
+      "properties": {
+        "object_type": {
+          "type": "string",
+          "enum": [
+            "CORTEX SEARCH SERVICE",
+            "AGENT",
+            "SEMANTIC VIEW",
+            "FUNCTION",
+            "PROCEDURE"
+          ],
+          "description": "Type of Cortex object.\n- CORTEX SEARCH SERVICE / AGENT: deployed via SP_DEPLOY_CORTEX_OBJECT governance procedure.\n- FUNCTION / PROCEDURE: deployed directly via CI/CD role, with an audit log entry.\n- SEMANTIC VIEW: YAML files from folder_path are registered via SYSTEM$CREATE_SEMANTIC_VIEW_FROM_YAML and SP_UPDATE_MCP_SERVER_TOOLS."
+        },
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]*$",
+          "description": "Object-level schema override. Takes precedence over the top-level schema and ELT_FRAMEWORK_DOMAIN_NAME. Must be a plain schema name — no database qualifier (e.g. 'CRM', not 'DB_CORTEX.CRM')."
+        },
+        "object_name": {
+          "type": "string",
+          "description": "Name of the object. Required for all object types except SEMANTIC VIEW. Must use the per-type prefix: AGENT=AG_, CORTEX SEARCH SERVICE=CS_, FUNCTION=FN_, PROCEDURE=SP_."
+        },
+        "ddl_sql": {
+          "type": "string",
+          "description": "DDL SQL to create or replace the object. The object must use the canonical fully qualified name DB_CORTEX.<SCHEMA>.<NAME> (the environment suffix _S/_STAGE/_LAB is appended automatically). Required for CORTEX SEARCH SERVICE, AGENT, FUNCTION, and PROCEDURE."
+        },
+        "is_add_into_mcp_server": {
+          "type": "boolean",
+          "default": false,
+          "description": "When true, register this object on the MCP server named by the top-level mcp_server_name after deployment. Applies to every object type (SEMANTIC VIEW -> CORTEX_ANALYST_MESSAGE, CORTEX SEARCH SERVICE -> CORTEX_SEARCH, AGENT -> CORTEX_AGENT_RUN, FUNCTION/PROCEDURE -> SYSTEM_EXECUTE_SQL). Requires top-level mcp_server_name when true."
+        },
+        "is_add_into_snowflake_intelligence": {
+          "type": "boolean",
+          "default": false,
+          "description": "AGENT only. When true, the deployed agent is registered into a Snowflake Intelligence object via ALTER SNOWFLAKE INTELLIGENCE ... ADD AGENT, using the framework-resolved agent FQN."
+        },
+        "snowflake_intelligence_object_name": {
+          "type": "string",
+          "default": "SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT",
+          "description": "AGENT only. Name of the Snowflake Intelligence object the agent is added to when is_add_into_snowflake_intelligence is true."
+        },
+        "folder_path": {
+          "type": "string",
+          "description": "Path to a folder containing YAML files, relative to this config file. Required for SEMANTIC VIEW. May also be set on other object types. The folder name must exactly match mcp_server_name (case-insensitive)."
+        },
+        "mcp_server_name": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "description": "Per-object MCP server name. Overrides the top-level mcp_server_name for this object. Required for SEMANTIC VIEW objects when no top-level mcp_server_name is defined."
+        }
+      },
+      "if": {
+        "properties": {
+          "object_type": { "const": "SEMANTIC VIEW" }
+        },
+        "required": ["object_type"]
+      },
+      "then": {
+        "required": ["folder_path"],
+        "properties": {
+          "object_name": false,
+          "ddl_sql": false,
+          "action": false
+        }
+      },
+      "else": {
+        "required": ["object_name", "ddl_sql"],
+        "properties": {
+          "folder_path": {
+            "type": "string",
+            "description": "Optional folder path. If provided, the folder name must exactly match mcp_server_name (case-insensitive)."
+          },
+          "action": false
+        }
+      }
+    }
+  }
+}

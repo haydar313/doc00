@@ -1,0 +1,105 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "CloudFormation template to allow AWS EL Framework to access S3 via an assumed IAM role - Same-cloud provider configuration"
+
+Parameters:
+  IAMRoleName:
+    Type: String
+    Description: "Name of the IAM role"
+    Default: "acct-na-9212-edl-EL-framework-S3-access-{custom_name}"
+
+  PermissionBoundaryName:
+    Type: String
+    Default: "StlaPermissionBoundary"
+    Description: "Name of the permission boundary (only the name, not the full ARN). Leave empty for no boundary."
+
+  DataSensitivity:
+    Type: String
+    Description: 'Data Sensitivity. "None": non sensitive, "-C3": restricted, "-PI": personal information'
+    AllowedValues:
+    - ""
+    - "-C3"
+    - "-PI"
+    Default: ""
+
+  S3Bucket:
+    Type: String
+    Description: "S3 bucket. Format : <bucket_name>/<prefix>"
+
+  AllowWriteAccess:
+    Type: String
+    Description: "Specify 'true' to allow write access to the S3 bucket, otherwise 'false'"
+    AllowedValues:
+      - "true"
+      - "false"
+    Default: "false"
+
+  ExternalId:
+    Type: String
+    Description: "External ID required by the calling account to assume this role. The value must be alphanumeric without white space. It can also include the following symbols: (+), (=), (,), (.), (@), (:), (/), (-)."
+    MinLength: 12
+    MaxLength: 1224
+
+Resources:
+  S3AccessRole:
+    Type: "AWS::IAM::Role"
+    Properties:
+      RoleName: !Ref IAMRoleName
+      PermissionsBoundary: 
+        !If 
+          - HasPermissionBoundary
+          - !Sub "arn:aws:iam::${AWS::AccountId}:policy/${PermissionBoundaryName}"
+          - !Ref "AWS::NoValue"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: "Allow"
+            Principal:
+              AWS: 
+                - !Sub "arn:aws:iam::372259954931:role/eks-dpm-9212-d-001-DLT${DataSensitivity}-PodRole"
+                - !Sub "arn:aws:iam::975050203056:role/eks-dpm-9212-s-001-DLT${DataSensitivity}-PodRole"
+                - !Sub "arn:aws:iam::767397731407:role/eks-dpm-9212-p-001-DLT${DataSensitivity}-PodRole"
+            Action: "sts:AssumeRole"
+            Condition:
+              StringEquals:
+                sts:ExternalId: !Ref ExternalId
+      Policies:
+        - PolicyName: "S3AccessPolicy"
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: "Allow"
+                Action:
+                  - "s3:GetObject"
+                  - "s3:ListBucket"
+                  - "s3:GetBucketLocation"
+                Resource:
+                  - !Sub "arn:aws:s3:::${S3Bucket}"
+                  - !Sub "arn:aws:s3:::${S3Bucket}/*"
+              - !If 
+                - AllowWriteAccessCondition
+                - Effect: "Allow"
+                  Action:
+                    - "s3:PutObject"
+                    - "s3:DeleteObject"
+                  Resource:
+                    - !Sub "arn:aws:s3:::${S3Bucket}/*"
+                - !Ref "AWS::NoValue"
+              - Effect: "Allow"
+                Action:
+                  - "sts:AssumeRole"
+                Resource:
+                  - !Sub "arn:aws:iam::372259954931:role/eks-dpm-9212-d-001-DLT${DataSensitivity}-PodRole"
+                  - !Sub "arn:aws:iam::975050203056:role/eks-dpm-9212-s-001-DLT${DataSensitivity}-PodRole"
+                  - !Sub "arn:aws:iam::767397731407:role/eks-dpm-9212-p-001-DLT${DataSensitivity}-PodRole"
+
+Conditions:
+  HasPermissionBoundary: !Not [!Equals [!Ref PermissionBoundaryName, ""]]
+  AllowWriteAccessCondition: !Equals [!Ref AllowWriteAccess, "true"]
+
+Outputs:
+  S3AccessRoleARN:
+    Description: "IAM Role ARN"
+    Value: !GetAtt S3AccessRole.Arn
+  ExternalId:
+    Description: "External ID used for the IAM role assumption"
+    Value: !Ref ExternalId

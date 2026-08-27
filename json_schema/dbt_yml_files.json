@@ -1,0 +1,2189 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "DBT Schema/Property Files (Stellantis ELT Framework)",
+  "description": "Extended schema for dbt property files (models.yml, sources.yml, seeds.yml, etc.) with Stellantis ELT Framework custom properties",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 2,
+      "description": "Version of the dbt YAML schema"
+    },
+    "models": {
+      "type": "array",
+      "description": "List of model definitions",
+      "items": {
+        "$ref": "#/definitions/model"
+      }
+    },
+    "sources": {
+      "type": "array",
+      "description": "List of source definitions",
+      "items": {
+        "$ref": "#/definitions/source"
+      }
+    },
+    "seeds": {
+      "type": "array",
+      "description": "List of seed definitions",
+      "items": {
+        "$ref": "#/definitions/seed"
+      }
+    },
+    "snapshots": {
+      "type": "array",
+      "description": "List of snapshot definitions",
+      "items": {
+        "$ref": "#/definitions/snapshot"
+      }
+    },
+    "analyses": {
+      "type": "array",
+      "description": "List of analysis definitions",
+      "items": {
+        "$ref": "#/definitions/analysis"
+      }
+    },
+    "macros": {
+      "type": "array",
+      "description": "List of macro definitions",
+      "items": {
+        "$ref": "#/definitions/macro"
+      }
+    },
+    "exposures": {
+      "type": "array",
+      "description": "List of exposure definitions",
+      "items": {
+        "$ref": "#/definitions/exposure"
+      }
+    }
+  },
+  "definitions": {
+    "model": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name of the model"
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the model"
+        },
+        "config": {
+          "$ref": "#/definitions/model_config"
+        },
+        "meta": {
+          "$ref": "#/definitions/model_meta"
+        },
+        "columns": {
+          "type": "array",
+          "description": "List of columns in the model",
+          "items": {
+            "$ref": "#/definitions/column"
+          }
+        },
+        "tests": {
+          "type": "array",
+          "description": "List of tests for the model. Supports native dbt tests, dbt-expectations tests, stla-utils custom tests, and Elementary data quality tests.",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Simple test name (e.g., 'unique', 'not_null')"
+              },
+              {
+                "$ref": "#/definitions/table_level_test"
+              }
+            ]
+          }
+        },
+        "data_tests": {
+          "type": "array",
+          "description": "List of data tests for the model (alias for tests in dbt v1.5+). Supports native dbt tests, dbt-expectations tests, stla-utils custom tests, and Elementary data quality tests. See: https://github.com/metaplane/dbt-expectations | https://docs.elementary-data.com",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Simple test name (e.g., 'unique', 'not_null')"
+              },
+              {
+                "$ref": "#/definitions/table_level_test"
+              }
+            ]
+          }
+        },
+        "docs": {
+          "type": "object",
+          "properties": {
+            "show": {"type": "boolean"},
+            "node_color": {"type": "string"}
+          }
+        },
+        "constraints": {
+          "type": "array",
+          "description": "Data constraints (primary key, foreign key, etc.)",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "model_config": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "materialized": {
+          "type": "string",
+          "enum": ["table", "view", "incremental", "ephemeral", "format_check", "c_incremental", "c_table", "append", "delete", "merge", "replace", "update", "integral", "c_view", "empty"],
+          "description": "Materialization type. Native DBT: table, view, incremental, ephemeral. Framework custom: format_check, c_incremental, c_table, append, delete, merge, replace, update, integral, c_view, empty"
+        },
+        "schema": {"type": ["string", "null"]},
+        "database": {"type": "string"},
+        "alias": {"type": "string"},
+        "tags": {
+          "oneOf": [
+            {"type": "string"},
+            {"type": "array", "items": {"type": "string"}}
+          ]
+        },
+        "pre-hook": {
+          "oneOf": [
+            {"type": "string"},
+            {"type": "array", "items": {"type": "string"}}
+          ]
+        },
+        "post-hook": {
+          "oneOf": [
+            {"type": "string"},
+            {"type": "array", "items": {"type": "string"}}
+          ]
+        },
+        "persist_docs": {
+          "type": "object",
+          "properties": {
+            "relation": {"type": "boolean"},
+            "columns": {"type": "boolean"}
+          }
+        },
+        "contract": {
+          "type": "object",
+          "properties": {
+            "enforced": {"type": "boolean"}
+          }
+        },
+        "on_schema_change": {
+          "type": "string",
+          "enum": ["ignore", "fail", "append_new_columns", "sync_all_columns"]
+        },
+        "incremental_strategy": {"type": "string"},
+        "full_refresh": {"type": "boolean"},
+        "snowflake_warehouse": {
+          "type": "string",
+          "description": "Framework custom: Snowflake warehouse to use for execution"
+        },
+        "sql_header": {
+          "type": "string",
+          "description": "SQL code to be injected at the beginning of the materialization"
+        },
+        "unique_key": {
+          "oneOf": [
+            {"type": "string"},
+            {"type": "array", "items": {"type": "string"}}
+          ],
+          "description": "Column(s) that define uniqueness for incremental models"
+        },
+        "predicates": {
+          "oneOf": [
+            {"type": "string"},
+            {"type": "array", "items": {"type": "string"}}
+          ],
+          "description": "SQL predicates for incremental merge operations"
+        },
+        "incremental_predicates": {
+          "oneOf": [
+            {"type": "string"},
+            {"type": "array", "items": {"type": "string"}}
+          ],
+          "description": "SQL predicates for incremental merge operations (alias for predicates)"
+        },
+        "is_delta": {
+          "type": "boolean",
+          "description": "Framework custom: Enable delta process for incremental materialization",
+          "default": false
+        },
+        "delta_process_filter_on_this": {
+          "type": "string",
+          "description": "Framework custom: SQL filter condition for delta process on target table"
+        },
+        "grants": {
+          "type": "object",
+          "patternProperties": {
+            ".*": {
+              "oneOf": [
+                {"type": "string"},
+                {"type": "array", "items": {"type": "string"}}
+              ]
+            }
+          }
+        },
+        "transient": {"type": "boolean"},
+        "if_ensure_single_process_execution_per_dag_run": {
+          "type": "boolean",
+          "description": "Framework custom: Enable 2nd level restartability"
+        },
+        "format_check_config": {
+          "type": "object",
+          "description": "Framework custom: Configuration for format_check materialization",
+          "properties": {
+            "create_temp_table_before_materialization": {
+              "type": "boolean",
+              "description": "Whether to create intermediate temp table before materialization"
+            },
+            "technical_columns": {
+              "type": "object",
+              "description": "Technical column definitions with their data types",
+              "patternProperties": {
+                ".*": {"type": "string"}
+              }
+            },
+            "technical_columns_values": {
+              "type": "object",
+              "description": "Technical column values/expressions",
+              "patternProperties": {
+                ".*": {"type": "string"}
+              }
+            },
+            "trim_format": {
+              "type": "string",
+              "enum": ["BOTH", "LEFT", "RIGHT", "SKIPPED"],
+              "description": "Type of trim operation to apply on source fields",
+              "default": "BOTH"
+            },
+            "positional_type": {
+              "type": "string",
+              "enum": ["BYTE", "CHAR"],
+              "description": "Position type for positional file parsing",
+              "default": "BYTE"
+            },
+            "positional_encoding": {
+              "type": "string",
+              "description": "Character encoding for positional files",
+              "default": "UTF8"
+            },
+            "stop_at_error_threshold": {
+              "type": "boolean",
+              "description": "Stop pipeline if number of discarded rows exceeds threshold"
+            },
+            "error_threshold": {
+              "type": "integer",
+              "description": "Number of discarded rows after which an error is raised"
+            },
+            "multirecord_filter_condition": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "description": "Filter condition for multi-record processing as a SQL expression string"
+                },
+                {
+                  "type": "array",
+                  "description": "Filter condition for multi-record processing as array of expr/value pairs",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "expr": {
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "description": "Column name or expression to filter on"
+                          },
+                          {
+                            "type": "array",
+                            "items": {"type": "integer"},
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "description": "Positional specification [start, length] for filtering"
+                          }
+                        ]
+                      },
+                      "value": {
+                        "type": "string",
+                        "description": "Value to match"
+                      }
+                    },
+                    "required": ["expr", "value"]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "incremental_unload_config": {
+          "type": "object",
+          "description": "Framework custom: Configuration for incremental_unload materialization",
+          "properties": {
+            "incremental_strategy": {"type": "string"},
+            "unique_key": {"type": "string"}
+          }
+        },
+        "materialization_config": {
+          "type": "object",
+          "description": "Framework custom: Configuration for materialization behavior",
+          "properties": {
+            "process_target": {
+              "type": "string",
+              "description": "Overwrite the process target table name. Usually the model name, but for regional/multi-process tables: <model_name>.<region_code>[.<process>]"
+            },
+            "process_key": {
+              "type": "array",
+              "items": {"type": "string"},
+              "description": "Overwrite the primary key of the table. Mandatory for replace materialization. Example: ['cd_data_owner_logical_region_code']"
+            },
+            "process_partition_criteria": {
+              "type": "string",
+              "description": "Define the process partition column on which to perform materialization activity"
+            },
+            "technical_columns_values": {
+              "type": "object",
+              "description": "Define the mapping for technical fields",
+              "patternProperties": {
+                ".*": {"type": "string"}
+              }
+            },
+            "force_data_purge": {
+              "type": "boolean",
+              "description": "Identifies if data purge must be done even if data input is empty. Used only in 'integral' materialization."
+            },
+            "functional_checks": {
+              "type": "object",
+              "description": "Functional checks to be performed during materialization",
+              "patternProperties": {
+                "^fc_.*": {
+                  "type": "object",
+                  "properties": {
+                    "fl_is_functional_check_enabled_flag": {
+                      "type": "boolean",
+                      "description": "Specifies whether functional check is active"
+                    },
+                    "severity": {
+                      "type": "string",
+                      "enum": ["warn", "error"],
+                      "description": "Behavior in case of functional check failure"
+                    },
+                    "gn_functional_check_phase_name": {
+                      "type": "string",
+                      "enum": ["pre", "post"],
+                      "description": "When to perform functional check: before ('pre') or after ('post') constraint check"
+                    },
+                    "threshold": {
+                      "type": "string",
+                      "description": "Minimum threshold of bad records beyond which test is considered failed. Example: '>2'"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "meta": {
+          "$ref": "#/definitions/model_meta"
+        },
+        "elementary": {
+          "type": "object",
+          "description": "Elementary data observability configuration for the model",
+          "additionalProperties": true,
+          "properties": {
+            "timestamp_column": {
+              "type": "string",
+              "description": "Column to use for time-based analysis in Elementary tests"
+            },
+            "event_timestamp_column": {
+              "type": "string",
+              "description": "Column containing the event timestamp for Elementary event freshness tests"
+            }
+          }
+        }
+      }
+    },
+    "model_meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Custom metadata for the model. Framework uses specific flags for constraint checks and other configurations.",
+      "properties": {
+        "restricted_change_schema": {
+          "type": "boolean",
+          "description": "Enable/disable restricted behavior on schema changes. True allows only strictly new column changes."
+        },
+        "fl_is_pk_check_active_flag": {
+          "type": "boolean",
+          "description": "Enable/disable Primary Key Constraint Check procedure. Typically true for stage projects, false for lab."
+        },
+        "fl_is_fk_check_active_flag": {
+          "type": "boolean",
+          "description": "Enable/disable Foreign Key Constraint Check procedure. Typically true for stage projects, false for lab."
+        },
+        "fl_is_uk_check_active_flag": {
+          "type": "boolean",
+          "description": "Enable/disable Unique Key Constraint Check procedure. Typically true for stage projects, false for lab."
+        },
+        "fl_is_recycle_active_flag": {
+          "type": "boolean",
+          "description": "Enable/disable Recycle procedure, only in case of Foreign Key checks activation. If false, FK checks won't handle recycle records."
+        },
+        "pk_orderby_criteria": {
+          "type": "string",
+          "description": "Order by criteria to identify which primary key to preserve in case of duplicates. Example: 'col1 desc'"
+        },
+        "technical_columns": {
+          "type": "object",
+          "description": "Overwrite technical field definitions, e.g., for DT_FIRST_INGESTION_TIMESTAMP management",
+          "patternProperties": {
+            ".*": {"type": "string"}
+          }
+        },
+        "stop_at_error_threshold": {
+          "type": "boolean",
+          "description": "Stop pipeline raising an error if number of discarded rows exceeds threshold",
+          "default": false
+        },
+        "error_threshold": {
+          "type": "number",
+          "description": "Error threshold beyond which an error is raised if stop_at_error_threshold is true",
+          "default": 1000
+        },
+        "data_metric_functions": {
+          "type": "object",
+          "description": "Snowflake Data Metric Functions (DMFs) configuration for data quality checks",
+          "patternProperties": {
+            ".*": {
+              "type": "object",
+              "required": ["fl_is_dmf_active_flag", "severity_score", "threshold", "owner"],
+              "additionalProperties": false,
+              "properties": {
+                "fl_is_dmf_active_flag": {
+                  "type": "boolean",
+                  "description": "Whether the data metric function is active"
+                },
+                "input_columns": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {"type": "string"},
+                      "description": "List of column names used as input for the DMF"
+                    },
+                    {
+                      "type": "string",
+                      "const": "*",
+                      "description": "Use '*' to target all columns"
+                    }
+                  ]
+                },
+                "severity_score": {
+                  "type": "integer",
+                  "description": "Severity score assigned to this metric (used in reporting/alerts)"
+                },
+                "threshold": {
+                  "type": "string",
+                  "description": "Condition to validate the metric, e.g., '> 100', '= 0', '< 500'",
+                  "examples": ["> 100", "= 0", "< 500", ">= 1"]
+                },
+                "owner": {
+                  "type": "string",
+                  "format": "email",
+                  "description": "Email of the person responsible for this metric"
+                }
+              }
+            }
+          }
+        },
+      "fl_is_iceberg ": {
+          "type": "boolean",
+          "description": "Enable/disable iceberg support for SL tables. If true, tables will be created as iceberg tables and dbt will use iceberg-specific SQL syntax where applicable."
+        },
+        "confidentiality_tag": {
+          "type": "string",
+          "enum": ["C1", "C2", "C3", "PI"],
+          "description": "Framework custom: Data confidentiality classification for TL and BL models. C3 and PI tags are restricted to non-dev environments."
+        },
+        "business_domain_code": {
+          "type": "string",
+          "description": "Framework custom: Business domain code (e.g., VHC, CRM, ENG, MFG) for confidentiality tag application"
+        },
+        "apply_project_tag": {
+          "type": "boolean",
+          "description": "Framework custom: Opt in to stamp the table with the project code (DB_MANAGEMENT.IT_TAGS.PRODUCT_SECURITY tag), resolved from the dbt project name via MDT_PROJECT_TAG_MAPPING. Only allowed on C3/PI tables; enabling it on a non-C3/PI table raises a compile error."
+        },
+        "skip_view_creation_if_already_exists": {
+          "type": "boolean",
+          "description": "Framework custom: For c_view models only. When true, the view is not re-created if it already exists; the materialization logs a message and skips the CREATE/rename-swap. Recommended for views that carry Data Metric Functions (DMFs), because re-creating a view detaches its attached DMFs - skipping re-creation preserves them. Note: while true, a changed view SQL definition is not refreshed on the existing view.",
+          "default": false
+        }
+      }
+    },
+    "column": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name of the column"
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the column"
+        },
+        "data_type": {
+          "type": "string",
+          "description": "Data type of the column"
+        },
+        "data_length": {
+          "type": "integer",
+          "description": "Framework custom: Length for varchar/string columns"
+        },
+        "position": {
+          "type": "array",
+          "items": {"type": "integer"},
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Framework custom: Positional specification [start, length] for positional file parsing"
+        },
+        "timestamp_format": {
+          "type": "string",
+          "description": "Framework custom: Timestamp format string for parsing timestamp columns (e.g., 'YYYY-MM-DD hh24:mi:ss')"
+        },
+        "meta": {
+          "type": "object",
+          "description": "Custom metadata for the column"
+        },
+        "config": {
+          "type": "object",
+          "description": "Column-level configuration",
+          "properties": {
+            "tags": {
+              "oneOf": [
+                {"type": "string"},
+                {"type": "array", "items": {"type": "string"}}
+              ],
+              "description": "Tags for the column"
+            },
+            "meta": {
+              "type": "object",
+              "description": "Column-level metadata configuration",
+              "properties": {
+                "confidentiality_tag": {
+                  "type": "string",
+                  "enum": ["C1", "C2", "C3", "PI"],
+                  "description": "Framework custom: Column-level data confidentiality classification. When specified, overrides table-level confidentiality_tag for this column. C3 and PI tags are restricted to non-dev environments."
+                }
+              }
+            }
+          }
+        },
+        "tests": {
+          "type": "array",
+          "description": "List of tests for the column. Supports native dbt tests, dbt-expectations tests, and stla-utils custom tests.",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Simple test name (e.g., 'unique', 'not_null')"
+              },
+              {
+                "$ref": "#/definitions/column_level_test"
+              }
+            ]
+          }
+        },
+        "data_tests": {
+          "type": "array",
+          "description": "List of data tests for the column (alias for tests in dbt v1.5+). Supports native dbt tests, dbt-expectations tests, and stla-utils custom tests.",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Simple test name (e.g., 'unique', 'not_null')"
+              },
+              {
+                "$ref": "#/definitions/column_level_test"
+              }
+            ]
+          }
+        },
+        "quote": {
+          "type": "boolean",
+          "description": "Whether to quote the column name"
+        },
+        "tags": {
+          "oneOf": [
+            {"type": "string"},
+            {"type": "array", "items": {"type": "string"}}
+          ]
+        },
+        "constraints": {
+          "type": "array",
+          "description": "Column-level constraints",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name of the source"
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the source"
+        },
+        "database": {
+          "type": "string",
+          "description": "Database where the source exists"
+        },
+        "schema": {
+          "type": "string",
+          "description": "Schema where the source exists"
+        },
+        "loader": {
+          "type": "string",
+          "enum": ["copyinto_from_adls", "copyinto_from_adls_si", "copyinto_to_adls", "copyinto_from_databricks", "copyinto_from_s3", "copyinto_to_s3"],
+          "description": "Tool/method used to load the data. Framework loaders: copyinto_from_adls (COPY INTO from ADLS), copyinto_from_adls_si (with storage integration), copyinto_to_adls (COPY INTO to ADLS), copyinto_from_databricks, copyinto_from_s3, copyinto_to_s3"
+        },
+        "loaded_at_field": {
+          "type": "string",
+          "description": "Column that indicates when data was loaded"
+        },
+        "meta": {
+          "type": "object",
+          "description": "Metadata for sources. For DMF configuration on sources, the source name must start with 'dq_'",
+          "properties": {
+            "data_metric_functions": {
+              "type": "object",
+              "description": "Snowflake Data Metric Functions (DMFs) for source tables not created by dbt (e.g., ADF tables)",
+              "patternProperties": {
+                ".*": {
+                  "type": "object",
+                  "required": ["fl_is_dmf_active_flag", "severity_score", "threshold", "owner"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "fl_is_dmf_active_flag": {
+                      "type": "boolean",
+                      "description": "Whether the data metric function is active"
+                    },
+                    "input_columns": {
+                      "oneOf": [
+                        {
+                          "type": "array",
+                          "items": {"type": "string"},
+                          "description": "List of column names used as input for the DMF"
+                        },
+                        {
+                          "type": "string",
+                          "const": "*",
+                          "description": "Use '*' to target all columns"
+                        }
+                      ]
+                    },
+                    "severity_score": {
+                      "type": "integer",
+                      "description": "Severity score assigned to this metric"
+                    },
+                    "threshold": {
+                      "type": "string",
+                      "description": "Condition to validate the metric, e.g., '> 100', '= 0', '< 500'"
+                    },
+                    "owner": {
+                      "type": "string",
+                      "format": "email",
+                      "description": "Email of the person responsible for this metric"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": {
+          "oneOf": [
+            {"type": "string"},
+            {"type": "array", "items": {"type": "string"}}
+          ]
+        },
+        "freshness": {
+          "type": "object",
+          "properties": {
+            "warn_after": {
+              "type": "object",
+              "properties": {
+                "count": {"type": "integer"},
+                "period": {"type": "string", "enum": ["minute", "hour", "day"]}
+              }
+            },
+            "error_after": {
+              "type": "object",
+              "properties": {
+                "count": {"type": "integer"},
+                "period": {"type": "string", "enum": ["minute", "hour", "day"]}
+              }
+            }
+          }
+        },
+        "quoting": {
+          "type": "object",
+          "properties": {
+            "database": {"type": "boolean"},
+            "schema": {"type": "boolean"},
+            "identifier": {"type": "boolean"}
+          }
+        },
+        "tables": {
+          "type": "array",
+          "description": "List of tables in the source",
+          "items": {
+            "$ref": "#/definitions/source_table"
+          }
+        },
+        "external": {
+          "$ref": "#/definitions/external_config"
+        }
+      }
+    },
+    "source_table": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name of the source table"
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the source table"
+        },
+        "identifier": {
+          "type": "string",
+          "description": "Override the table name in the database"
+        },
+        "meta": {
+          "type": "object",
+          "description": "Custom metadata for the source table. Used for DMF configuration and other custom properties.",
+          "properties": {
+            "data_metric_functions": {
+              "type": "object",
+              "description": "Snowflake Data Metric Functions (DMFs) for monitoring and data quality checks on source tables",
+              "patternProperties": {
+                ".*": {
+                  "type": "object",
+                  "required": ["fl_is_dmf_active_flag", "severity_score", "threshold", "owner"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "fl_is_dmf_active_flag": {
+                      "type": "boolean",
+                      "description": "Whether the data metric function is active"
+                    },
+                    "input_columns": {
+                      "oneOf": [
+                        {
+                          "type": "array",
+                          "items": {"type": "string"},
+                          "description": "List of column names used as input for the DMF"
+                        },
+                        {
+                          "type": "string",
+                          "const": "*",
+                          "description": "Use '*' to target all columns"
+                        }
+                      ]
+                    },
+                    "severity_score": {
+                      "type": "integer",
+                      "description": "Severity score assigned to this metric (used in reporting/alerts)"
+                    },
+                    "threshold": {
+                      "type": "string",
+                      "description": "Condition to validate the metric, e.g., '> 100', '= 0', '< 500'",
+                      "examples": ["> 100", "= 0", "< 500", ">= 1"]
+                    },
+                    "owner": {
+                      "type": "string",
+                      "format": "email",
+                      "description": "Email of the person responsible for this metric"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "columns": {
+          "type": "array",
+          "description": "List of columns in the source table",
+          "items": {
+            "$ref": "#/definitions/column"
+          }
+        },
+        "tests": {
+          "type": "array",
+          "description": "List of tests for the source table. Supports native dbt tests, dbt-expectations tests, stla-utils custom tests, and Elementary data quality tests.",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Simple test name (e.g., 'unique', 'not_null')"
+              },
+              {
+                "$ref": "#/definitions/table_level_test"
+              }
+            ]
+          }
+        },
+        "data_tests": {
+          "type": "array",
+          "description": "List of data tests for the source table (alias for tests in dbt v1.5+). Supports native dbt tests, dbt-expectations tests, stla-utils custom tests, and Elementary data quality tests.",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Simple test name (e.g., 'unique', 'not_null')"
+              },
+              {
+                "$ref": "#/definitions/table_level_test"
+              }
+            ]
+          }
+        },
+        "tags": {
+          "oneOf": [
+            {"type": "string"},
+            {"type": "array", "items": {"type": "string"}}
+          ]
+        },
+        "freshness": {
+          "type": "object",
+          "properties": {
+            "warn_after": {
+              "type": "object",
+              "properties": {
+                "count": {"type": "integer"},
+                "period": {"type": "string", "enum": ["minute", "hour", "day"]}
+              }
+            },
+            "error_after": {
+              "type": "object",
+              "properties": {
+                "count": {"type": "integer"},
+                "period": {"type": "string", "enum": ["minute", "hour", "day"]}
+              }
+            }
+          }
+        },
+        "loaded_at_field": {
+          "type": "string",
+          "description": "Column that indicates when data was loaded"
+        },
+        "quoting": {
+          "type": "object",
+          "properties": {
+            "database": {"type": "boolean"},
+            "schema": {"type": "boolean"},
+            "identifier": {"type": "boolean"}
+          }
+        },
+        "external": {
+          "$ref": "#/definitions/external_config"
+        },
+        "config": {
+          "type": "object",
+          "properties": {
+            "enabled": {"type": "boolean"}
+          }
+        }
+      }
+    },
+    "seed": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name of the seed"
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the seed"
+        },
+        "config": {
+          "type": "object",
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "schema": {"type": ["string", "null"]},
+            "database": {"type": "string"},
+            "tags": {
+              "oneOf": [
+                {"type": "string"},
+                {"type": "array", "items": {"type": "string"}}
+              ]
+            },
+            "quote_columns": {"type": "boolean"},
+            "column_types": {
+              "type": "object",
+              "patternProperties": {
+                ".*": {"type": "string"}
+              }
+            },
+            "full_refresh": {"type": "boolean"}
+          }
+        },
+        "columns": {
+          "type": "array",
+          "description": "List of columns in the seed",
+          "items": {
+            "$ref": "#/definitions/column"
+          }
+        },
+        "tests": {
+          "type": "array",
+          "description": "List of tests for the seed",
+          "items": {
+            "type": ["string", "object"]
+          }
+        }
+      }
+    },
+    "snapshot": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name of the snapshot"
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the snapshot"
+        },
+        "config": {
+          "type": "object",
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "strategy": {
+              "type": "string",
+              "enum": ["timestamp", "check"]
+            },
+            "unique_key": {
+              "oneOf": [
+                {"type": "string"},
+                {"type": "array", "items": {"type": "string"}}
+              ]
+            },
+            "updated_at": {"type": "string"},
+            "check_cols": {
+              "oneOf": [
+                {"const": "all"},
+                {"type": "array", "items": {"type": "string"}}
+              ]
+            },
+            "target_database": {"type": "string"},
+            "target_schema": {"type": "string"},
+            "invalidate_hard_deletes": {"type": "boolean"}
+          }
+        },
+        "columns": {
+          "type": "array",
+          "description": "List of columns in the snapshot",
+          "items": {
+            "$ref": "#/definitions/column"
+          }
+        },
+        "tests": {
+          "type": "array",
+          "description": "List of tests for the snapshot",
+          "items": {
+            "type": ["string", "object"]
+          }
+        }
+      }
+    },
+    "analysis": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name of the analysis"
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the analysis"
+        },
+        "config": {
+          "type": "object",
+          "properties": {
+            "enabled": {"type": "boolean"}
+          }
+        }
+      }
+    },
+    "macro": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name of the macro"
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the macro"
+        },
+        "arguments": {
+          "type": "array",
+          "description": "List of macro arguments",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string"},
+              "type": {"type": "string"},
+              "description": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "exposure": {
+      "type": "object",
+      "required": ["name", "type", "owner"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name of the exposure"
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the exposure"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["dashboard", "notebook", "analysis", "ml", "application"],
+          "description": "Type of exposure"
+        },
+        "owner": {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": {"type": "string"},
+            "email": {"type": "string", "format": "email"}
+          }
+        },
+        "maturity": {
+          "type": "string",
+          "enum": ["high", "medium", "low"],
+          "description": "Maturity level of the exposure"
+        },
+        "url": {
+          "type": "string",
+          "description": "URL to the exposure"
+        },
+        "depends_on": {
+          "type": "array",
+          "description": "List of models this exposure depends on",
+          "items": {"type": "string"}
+        },
+        "tags": {
+          "oneOf": [
+            {"type": "string"},
+            {"type": "array", "items": {"type": "string"}}
+          ]
+        }
+      }
+    },
+    "external_config": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "External table configuration for loading files from cloud storage (ADLS, S3, etc.) or for data unloading",
+      "properties": {
+        "location": {
+          "type": "string",
+          "description": "External location URL (for native dbt external tables)"
+        },
+        "file_format": {
+          "type": "string",
+          "description": "File format for the external table or inline file format string"
+        },
+        "format_name": {
+          "type": "string",
+          "description": "Named file format in Snowflake (for unload operations)"
+        },
+        "format_type_options": {
+          "type": "object",
+          "description": "File format type options (for unload operations)"
+        },
+        "pattern": {
+          "type": "string",
+          "description": "Regex pattern to match files in the external location"
+        },
+        "partitions": {
+          "type": "array",
+          "description": "Partition definitions for external tables",
+          "items": {"type": "object"}
+        },
+        "file_type": {
+          "type": "string",
+          "enum": ["positional", "csv", "xml", "json", "parquet"],
+          "description": "Type of file being loaded"
+        },
+        "file_name_startswith": {
+          "type": "string",
+          "description": "Prefix pattern for files to be loaded"
+        },
+        "file_name_prefix": {
+          "type": "string",
+          "description": "Prefix for generated file names (for unload operations)"
+        },
+        "region_code": {
+          "type": "string",
+          "description": "Regional code identifying the data region (e.g., na, sa, mea, ee)"
+        },
+        "application_data_source_code": {
+          "type": "string",
+          "description": "Application data source code identifying the source system"
+        },
+        "business_domain_code": {
+          "type": "string",
+          "description": "Business domain code (e.g., VHC, CRM, ENG, MFG)"
+        },
+        "confidentiality_tag": {
+          "type": "string",
+          "enum": ["C1", "C2", "C3", "PI"],
+          "description": "Data confidentiality classification"
+        },
+        "apply_project_tag": {
+          "type": "boolean",
+          "description": "Opt in to stamp the ingested table (format-check target/bad and UT_ untyped tables) with the project code (DB_MANAGEMENT.IT_TAGS.PRODUCT_SECURITY tag), resolved from the dbt project name via MDT_PROJECT_TAG_MAPPING. Only allowed when confidentiality_tag is C3/PI."
+        },
+        "data_layer": {
+          "type": "string",
+          "default": "raw",
+          "description": "Data layer identifier (e.g., raw, stage)"
+        },
+        "sub_folder_path": {
+          "type": "string",
+          "description": "Additional sub-folder path within the landing zone"
+        },
+        "partition_criteria": {
+          "type": ["string", "null"],
+          "description": "Partition criteria for organizing data in landing zone"
+        },
+        "partition_by": {
+          "type": "string",
+          "description": "Partition expression for unload operations"
+        },
+        "storage_integration_name": {
+          "type": "string",
+          "description": "Snowflake storage integration name for cloud storage access"
+        },
+        "warehouse": {
+          "type": "string",
+          "description": "Snowflake warehouse to use for external table operations"
+        },
+        "copy_options": {
+          "type": "string",
+          "description": "Additional COPY INTO options (e.g., ON_ERROR, SIZE_LIMIT)"
+        },
+        "copyinto_mode": {
+          "type": "string",
+          "enum": ["latest", "all", "concat", "concat_last_day"],
+          "description": "Mode for COPY INTO operation: 'latest' keeps only the latest file, 'all' loads all files, 'concat' concatenates all files, 'concat_last_day' concatenates files from the last day"
+        },
+        "parse_header": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether to parse header row from the file"
+        },
+        "is_file_mandatory": {
+          "type": "boolean",
+          "description": "Whether the file is mandatory for loading"
+        },
+        "is_file_encrypted": {
+          "type": "boolean",
+          "description": "Whether the file is encrypted"
+        },
+        "connector_table_name": {
+          "type": "string",
+          "description": "Name of the connector table for NRT (Near Real-Time) streaming operations"
+        },
+        "connector_table_schema": {
+          "type": "string",
+          "description": "Schema of the connector table for NRT streaming operations"
+        },
+        "unload_path": {
+          "type": "string",
+          "description": "Target path for data unload operations"
+        },
+        "extraction_split_field": {
+          "type": "string",
+          "description": "Field used to split data during extraction/unload"
+        },
+        "query": {
+          "type": "string",
+          "description": "Custom SQL query for data extraction/unload"
+        },
+        "header": {
+          "type": "boolean",
+          "description": "Whether to include header in unload output"
+        },
+        "date_format": {
+          "type": "string",
+          "description": "Date format for unload operations"
+        },
+        "time_format": {
+          "type": "string",
+          "description": "Time format for unload operations"
+        },
+        "timestamp_format": {
+          "type": "string",
+          "description": "Timestamp format for unload operations"
+        },
+        "max_file_size": {
+          "type": "integer",
+          "description": "Maximum file size in bytes for unload operations"
+        },
+        "single_file": {
+          "type": "boolean",
+          "description": "Whether to create a single file for unload"
+        },
+        "include_query_id": {
+          "type": "boolean",
+          "description": "Whether to include query ID in unloaded file names"
+        },
+        "excluded_columns": {
+          "type": "array",
+          "description": "Specify columns to exclude for the unload process. Columns excluded with this parameter can still be used inside logics (e.g. looped unload, query, ...)",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "table_level_test": {
+      "type": "object",
+      "description": "Table-level test configuration",
+      "oneOf": [
+        {"$ref": "#/definitions/dbt_native_table_test"},
+        {"$ref": "#/definitions/dbt_expectations_table_test"},
+        {"$ref": "#/definitions/stla_utils_table_test"},
+        {"$ref": "#/definitions/elementary_table_test"}
+      ]
+    },
+    "dbt_native_table_test": {
+      "type": "object",
+      "description": "Native dbt table-level tests. Available tests: relationships - validates foreign key relationships with properties: to (required), field (required), config; accepted_values - validates values are in acceptable list with properties: values (required), config",
+      "additionalProperties": false,
+      "properties": {
+        "relationships": {
+          "type": "object",
+          "description": "Validate foreign key relationships. Properties: to (required), field (required), config",
+          "properties": {
+            "to": {"type": "string"},
+            "field": {"type": "string"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "accepted_values": {
+          "type": "object",
+          "description": "Validate values are in acceptable list. Properties: values (required), config",
+          "properties": {
+            "values": {"type": "array", "items": {"type": ["string", "number", "boolean"]}},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        }
+      }
+    },
+    "dbt_expectations_table_test": {
+      "type": "object",
+      "description": "dbt-expectations table-level tests",
+      "additionalProperties": false,
+      "properties": {
+        "dbt_expectations.expect_table_row_count_to_equal": {
+          "type": "object",
+          "required": ["value"],
+          "description": "Validate table has exact number of rows. Properties: value (required), config",
+          "properties": {
+            "value": {"type": "integer", "description": "Expected row count"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_table_row_count_to_be_between": {
+          "type": "object",
+          "description": "Validate table row count is within specified range. Properties: min_value, max_value, config",
+          "properties": {
+            "min_value": {"type": "integer", "description": "Minimum row count"},
+            "max_value": {"type": "integer", "description": "Maximum row count"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_table_row_count_to_equal_other_table": {
+          "type": "object",
+          "required": ["compare_model"],
+          "description": "Compare row count with another table. Properties: compare_model (required), factor, config",
+          "properties": {
+            "compare_model": {"type": "string", "description": "ref() or source() to compare against"},
+            "factor": {"type": "number", "description": "Optional factor to apply"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_table_columns_to_match_ordered_list": {
+          "type": "object",
+          "required": ["column_list"],
+          "description": "Validate table columns match expected ordered list. Properties: column_list (required), config",
+          "properties": {
+            "column_list": {
+              "type": "array",
+              "items": {"type": "string"},
+              "description": "Ordered list of expected column names"
+            },
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_table_columns_to_match_set": {
+          "type": "object",
+          "required": ["column_list"],
+          "description": "Validate table columns match expected set (order doesn't matter). Properties: column_list (required), transform, config",
+          "properties": {
+            "column_list": {
+              "type": "array",
+              "items": {"type": "string"},
+              "description": "Set of expected column names (order doesn't matter)"
+            },
+            "transform": {"type": "string", "enum": ["upper", "lower"], "description": "Transform column names before comparison"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_table_column_count_to_be_between": {
+          "type": "object",
+          "description": "Validate table column count is within specified range. Properties: min_value, max_value, config",
+          "properties": {
+            "min_value": {"type": "integer", "description": "Minimum column count"},
+            "max_value": {"type": "integer", "description": "Maximum column count"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_table_column_count_to_equal": {
+          "type": "object",
+          "required": ["value"],
+          "description": "Validate table has exact number of columns. Properties: value (required), config",
+          "properties": {
+            "value": {"type": "integer", "description": "Expected column count"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_table_aggregation_to_equal_other_table": {
+          "type": "object",
+          "required": ["compare_model", "expression"],
+          "description": "Compare aggregations between tables. Properties: compare_model (required), expression (required), compare_expression, group_by, compare_group_by, tolerance, config",
+          "properties": {
+            "compare_model": {"type": "string", "description": "ref() or source() to compare against"},
+            "expression": {"type": "string", "description": "SQL aggregation expression (e.g., 'sum(revenue)')"},
+            "compare_expression": {"type": "string", "description": "Optional different expression for compare_model"},
+            "group_by": {"type": "array", "items": {"type": "string"}, "description": "Columns to group by"},
+            "compare_group_by": {"type": "array", "items": {"type": "string"}, "description": "Optional different group by for compare_model"},
+            "tolerance": {"type": "number", "description": "Acceptable difference threshold"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_row_values_to_have_recent_data": {
+          "type": "object",
+          "required": ["datepart", "interval"],
+          "description": "Validate data recency based on date column. Properties: datepart (required), interval (required), config",
+          "properties": {
+            "datepart": {"type": "string", "enum": ["day", "week", "month", "year"], "description": "Unit of time"},
+            "interval": {"type": "integer", "description": "Number of dateparts"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_grouped_row_values_to_have_recent_data": {
+          "type": "object",
+          "required": ["datepart", "interval", "group_by"],
+          "description": "Validate data recency within groups. Properties: datepart (required), interval (required), group_by (required), config",
+          "properties": {
+            "datepart": {"type": "string", "enum": ["day", "week", "month", "year"]},
+            "interval": {"type": "integer"},
+            "group_by": {"type": "array", "items": {"type": "string"}, "description": "Columns to group by"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_table_row_count_to_equal_other_table_times_factor": {
+          "type": "object",
+          "required": ["compare_model", "factor"],
+          "description": "Compare row count with another table times a factor. Properties: compare_model (required), factor (required), config",
+          "properties": {
+            "compare_model": {"type": "string"},
+            "factor": {"type": "number", "description": "Multiplication factor"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_multicolumn_sum_to_equal": {
+          "type": "object",
+          "required": ["column_list", "sum_total"],
+          "description": "Validate sum across multiple columns equals expected total. Properties: column_list (required), sum_total (required), group_by, config",
+          "properties": {
+            "column_list": {"type": "array", "items": {"type": "string"}},
+            "sum_total": {"type": "number"},
+            "group_by": {"type": "array", "items": {"type": "string"}},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_compound_columns_to_be_unique": {
+          "type": "object",
+          "required": ["column_list"],
+          "description": "Validate uniqueness across multiple columns. Properties: column_list (required), ignore_row_if, config",
+          "properties": {
+            "column_list": {"type": "array", "items": {"type": "string"}, "description": "Columns that should be unique together"},
+            "ignore_row_if": {"type": "string", "enum": ["all_values_are_missing", "any_value_is_missing"]},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_select_column_values_to_be_unique_within_record": {
+          "type": "object",
+          "required": ["column_list"],
+          "description": "Validate column values are unique within each record. Properties: column_list (required), ignore_row_if, config",
+          "properties": {
+            "column_list": {"type": "array", "items": {"type": "string"}},
+            "ignore_row_if": {"type": "string", "enum": ["all_values_are_missing", "any_value_is_missing"]},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_pair_values_A_to_be_greater_than_B": {
+          "type": "object",
+          "required": ["column_A", "column_B"],
+          "description": "Validate column A values are greater than column B values. Properties: column_A (required), column_B (required), or_equal, config",
+          "properties": {
+            "column_A": {"type": "string"},
+            "column_B": {"type": "string"},
+            "or_equal": {"type": "boolean"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_pair_values_to_be_equal": {
+          "type": "object",
+          "required": ["column_A", "column_B"],
+          "description": "Validate column A values equal column B values. Properties: column_A (required), column_B (required), config",
+          "properties": {
+            "column_A": {"type": "string"},
+            "column_B": {"type": "string"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_pair_values_to_be_in_set": {
+          "type": "object",
+          "required": ["column_A", "column_B", "value_pairs_set"],
+          "description": "Validate column pair values are in specified set of value pairs. Properties: column_A (required), column_B (required), value_pairs_set (required), config",
+          "properties": {
+            "column_A": {"type": "string"},
+            "column_B": {"type": "string"},
+            "value_pairs_set": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "description": "List of acceptable [column_A, column_B] value pairs"
+            },
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        }
+      }
+    },
+    "stla_utils_table_test": {
+      "type": "object",
+      "description": "Stellantis stla-utils custom table-level tests. Available tests: stla_utils.primary_key - validates primary key constraints with properties: column_name, column_names, quote_columns, constraint_name, config; stla_utils.unique_key - validates unique key constraints with properties: column_name, column_names, quote_columns, constraint_name, config; stla_utils.foreign_key - validates foreign key constraints with properties: column_name, fk_column_name, fk_column_names, pk_table_name, to, pk_column_name, pk_column_names, field, quote_columns, constraint_name, config",
+      "additionalProperties": false,
+      "properties": {
+        "stla_utils.primary_key": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Validate primary key constraints. Properties: column_name, column_names, quote_columns, constraint_name, config",
+          "properties": {
+            "column_name": {"type": "string", "description": "Single column name for primary key"},
+            "column_names": {"type": "array", "items": {"type": "string"}, "description": "Multiple column names for composite primary key"},
+            "quote_columns": {"type": "boolean", "description": "Whether to quote column names"},
+            "constraint_name": {"type": "string", "description": "Optional constraint name"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "stla_utils.unique_key": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Validate unique key constraints. Properties: column_name, column_names, quote_columns, constraint_name, config",
+          "properties": {
+            "column_name": {"type": "string", "description": "Single column name for unique key"},
+            "column_names": {"type": "array", "items": {"type": "string"}, "description": "Multiple column names for composite unique key"},
+            "quote_columns": {"type": "boolean", "description": "Whether to quote column names"},
+            "constraint_name": {"type": "string", "description": "Optional constraint name"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "stla_utils.foreign_key": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Validate foreign key constraints. Properties: column_name, fk_column_name, fk_column_names, pk_table_name, to, pk_column_name, pk_column_names, field, quote_columns, constraint_name, config",
+          "properties": {
+            "column_name": {"type": "string", "description": "Single foreign key column name"},
+            "fk_column_name": {"type": "string", "description": "Alias for column_name"},
+            "fk_column_names": {"type": "array", "items": {"type": "string"}, "description": "Multiple foreign key column names"},
+            "pk_table_name": {"type": "string", "description": "Referenced table name"},
+            "to": {"type": "string", "description": "Alias for pk_table_name - ref() or source()"},
+            "pk_column_name": {"type": "string", "description": "Referenced column name"},
+            "pk_column_names": {"type": "array", "items": {"type": "string"}, "description": "Multiple referenced column names"},
+            "field": {"type": "string", "description": "Alias for pk_column_name"},
+            "quote_columns": {"type": "boolean", "description": "Whether to quote column names"},
+            "constraint_name": {"type": "string", "description": "Optional constraint name"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        }
+      }
+    },
+    "elementary_table_test": {
+      "type": "object",
+      "description": "Elementary data quality tests for table-level monitoring. Available tests: elementary.volume_anomalies - detects anomalies in row count; elementary.freshness_anomalies - detects anomalies in data freshness; elementary.all_columns_anomalies - detects anomalies in column metrics; elementary.schema_changes - detects schema changes",
+      "additionalProperties": false,
+      "properties": {
+        "elementary.volume_anomalies": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Detect anomalies in table row count over time. Properties: timestamp_column, where_expression, anomaly_sensitivity, anomaly_direction, min_training_set_size, time_bucket, days_back, backfill_days, seasonality, sensitivity, tags, config",
+          "properties": {
+            "timestamp_column": {"type": "string", "description": "Column to use for time-based analysis"},
+            "where_expression": {"type": "string", "description": "SQL WHERE clause to filter data"},
+            "anomaly_sensitivity": {"type": "number", "description": "Sensitivity threshold for anomaly detection (0-1)"},
+            "anomaly_direction": {"type": "string", "enum": ["both", "spike", "drop"], "description": "Direction of anomalies to detect"},
+            "min_training_set_size": {"type": "integer", "description": "Minimum number of data points for training"},
+            "time_bucket": {"type": "object", "description": "Time bucket configuration"},
+            "days_back": {"type": "integer", "description": "Number of days to look back"},
+            "backfill_days": {"type": "integer", "description": "Number of days to backfill"},
+            "seasonality": {"type": "string", "description": "Seasonality pattern (e.g., 'day_of_week')"},
+            "sensitivity": {"type": "number", "description": "Alias for anomaly_sensitivity"},
+            "tags": {
+              "oneOf": [
+                {"type": "string"},
+                {"type": "array", "items": {"type": "string"}}
+              ]
+            },
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "elementary.freshness_anomalies": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Detect anomalies in data freshness over time. Properties: timestamp_column, where_expression, anomaly_sensitivity, anomaly_direction, min_training_set_size, time_bucket, days_back, backfill_days, seasonality, sensitivity, tags, config",
+          "properties": {
+            "timestamp_column": {"type": "string", "description": "Column to use for freshness analysis"},
+            "where_expression": {"type": "string", "description": "SQL WHERE clause to filter data"},
+            "anomaly_sensitivity": {"type": "number", "description": "Sensitivity threshold for anomaly detection (0-1)"},
+            "anomaly_direction": {"type": "string", "enum": ["both", "spike", "drop"], "description": "Direction of anomalies to detect"},
+            "min_training_set_size": {"type": "integer", "description": "Minimum number of data points for training"},
+            "time_bucket": {"type": "object", "description": "Time bucket configuration"},
+            "days_back": {"type": "integer", "description": "Number of days to look back"},
+            "backfill_days": {"type": "integer", "description": "Number of days to backfill"},
+            "seasonality": {"type": "string", "description": "Seasonality pattern"},
+            "sensitivity": {"type": "number", "description": "Alias for anomaly_sensitivity"},
+            "tags": {
+              "oneOf": [
+                {"type": "string"},
+                {"type": "array", "items": {"type": "string"}}
+              ]
+            },
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "elementary.all_columns_anomalies": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Detect anomalies in column-level metrics. Properties: column_anomalies, exclude_prefix, exclude_regexp, timestamp_column, where_expression, anomaly_sensitivity, anomaly_direction, min_training_set_size, time_bucket, days_back, backfill_days, seasonality, sensitivity, tags, config",
+          "properties": {
+            "column_anomalies": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["null_count", "null_percent", "missing_count", "missing_percent", "zero_count", "zero_percent", "min", "max", "average", "standard_deviation", "variance", "sum", "average_length", "min_length", "max_length"]
+              },
+              "description": "List of column metrics to monitor for anomalies"
+            },
+            "exclude_prefix": {"type": "array", "items": {"type": "string"}, "description": "Exclude columns with these prefixes"},
+            "exclude_regexp": {"type": "string", "description": "Exclude columns matching this regex"},
+            "timestamp_column": {"type": "string", "description": "Column to use for time-based analysis"},
+            "where_expression": {"type": "string", "description": "SQL WHERE clause to filter data"},
+            "anomaly_sensitivity": {"type": "number", "description": "Sensitivity threshold for anomaly detection (0-1)"},
+            "anomaly_direction": {"type": "string", "enum": ["both", "spike", "drop"], "description": "Direction of anomalies to detect"},
+            "min_training_set_size": {"type": "integer", "description": "Minimum number of data points for training"},
+            "time_bucket": {"type": "object", "description": "Time bucket configuration"},
+            "days_back": {"type": "integer", "description": "Number of days to look back"},
+            "backfill_days": {"type": "integer", "description": "Number of days to backfill"},
+            "seasonality": {"type": "string", "description": "Seasonality pattern"},
+            "sensitivity": {"type": "number", "description": "Alias for anomaly_sensitivity"},
+            "tags": {
+              "oneOf": [
+                {"type": "string"},
+                {"type": "array", "items": {"type": "string"}}
+              ]
+            },
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "elementary.schema_changes": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Detect schema changes in the table. Properties: enforce_types, tags, config",
+          "properties": {
+            "enforce_types": {"type": "boolean", "description": "Whether to enforce column type changes as failures"},
+            "tags": {
+              "oneOf": [
+                {"type": "string"},
+                {"type": "array", "items": {"type": "string"}}
+              ]
+            },
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "elementary.dimension_anomalies": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Detect anomalies in dimension cardinality. Properties: dimensions, timestamp_column, where_expression, anomaly_sensitivity, anomaly_direction, min_training_set_size, time_bucket, days_back, backfill_days, seasonality, sensitivity, tags, config",
+          "properties": {
+            "dimensions": {
+              "oneOf": [
+                {"type": "string"},
+                {"type": "array", "items": {"type": "string"}}
+              ],
+              "description": "Column(s) to monitor for dimension anomalies"
+            },
+            "timestamp_column": {"type": "string", "description": "Column to use for time-based analysis"},
+            "where_expression": {"type": "string", "description": "SQL WHERE clause to filter data"},
+            "anomaly_sensitivity": {"type": "number", "description": "Sensitivity threshold for anomaly detection (0-1)"},
+            "anomaly_direction": {"type": "string", "enum": ["both", "spike", "drop"], "description": "Direction of anomalies to detect"},
+            "min_training_set_size": {"type": "integer", "description": "Minimum number of data points for training"},
+            "time_bucket": {"type": "object", "description": "Time bucket configuration"},
+            "days_back": {"type": "integer", "description": "Number of days to look back"},
+            "backfill_days": {"type": "integer", "description": "Number of days to backfill"},
+            "seasonality": {"type": "string", "description": "Seasonality pattern"},
+            "sensitivity": {"type": "number", "description": "Alias for anomaly_sensitivity"},
+            "tags": {
+              "oneOf": [
+                {"type": "string"},
+                {"type": "array", "items": {"type": "string"}}
+              ]
+            },
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "elementary.event_freshness_anomalies": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Detect anomalies in event timestamp freshness. Properties: event_timestamp_column, update_timestamp_column, where_expression, anomaly_sensitivity, anomaly_direction, min_training_set_size, time_bucket, days_back, backfill_days, seasonality, sensitivity, tags, config",
+          "properties": {
+            "event_timestamp_column": {"type": "string", "description": "Column containing the event timestamp"},
+            "update_timestamp_column": {"type": "string", "description": "Column containing the update timestamp"},
+            "where_expression": {"type": "string", "description": "SQL WHERE clause to filter data"},
+            "anomaly_sensitivity": {"type": "number", "description": "Sensitivity threshold for anomaly detection (0-1)"},
+            "anomaly_direction": {"type": "string", "enum": ["both", "spike", "drop"], "description": "Direction of anomalies to detect"},
+            "min_training_set_size": {"type": "integer", "description": "Minimum number of data points for training"},
+            "time_bucket": {"type": "object", "description": "Time bucket configuration"},
+            "days_back": {"type": "integer", "description": "Number of days to look back"},
+            "backfill_days": {"type": "integer", "description": "Number of days to backfill"},
+            "seasonality": {"type": "string", "description": "Seasonality pattern"},
+            "sensitivity": {"type": "number", "description": "Alias for anomaly_sensitivity"},
+            "tags": {
+              "oneOf": [
+                {"type": "string"},
+                {"type": "array", "items": {"type": "string"}}
+              ]
+            },
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        }
+      }
+    },
+    "column_level_test": {
+      "type": "object",
+      "description": "Column-level test configuration",
+      "oneOf": [
+        {"$ref": "#/definitions/dbt_native_column_test"},
+        {"$ref": "#/definitions/dbt_expectations_column_test"}
+      ]
+    },
+    "dbt_native_column_test": {
+      "type": "object",
+      "description": "Native dbt column-level tests. Available tests: unique - validates column uniqueness with properties: config; not_null - validates no null values with properties: config; accepted_values - validates values are in acceptable list with properties: values (required), quote, config; relationships - validates foreign key relationships with properties: to (required), field (required), config",
+      "additionalProperties": false,
+      "properties": {
+        "unique": {
+          "description": "Validate column values are unique. Properties: config",
+          "oneOf": [
+            {"type": "null"},
+            {"type": "object", "properties": {"config": {"$ref": "#/definitions/test_config"}}}
+          ]
+        },
+        "not_null": {
+          "description": "Validate column values are not null. Properties: config",
+          "oneOf": [
+            {"type": "null"},
+            {"type": "object", "properties": {"config": {"$ref": "#/definitions/test_config"}}}
+          ]
+        },
+        "accepted_values": {
+          "type": "object",
+          "required": ["values"],
+          "description": "Validate column values are in acceptable list. Properties: values (required), quote, config",
+          "properties": {
+            "values": {"type": "array", "items": {"type": ["string", "number", "boolean"]}},
+            "quote": {"type": "boolean"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "relationships": {
+          "type": "object",
+          "required": ["to", "field"],
+          "description": "Validate foreign key relationships. Properties: to (required), field (required), config",
+          "properties": {
+            "to": {"type": "string", "description": "ref() or source() to reference"},
+            "field": {"type": "string", "description": "Column name in the referenced table"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        }
+      }
+    },
+    "dbt_expectations_column_test": {
+      "type": "object",
+      "description": "dbt-expectations column-level tests",
+      "additionalProperties": false,
+      "properties": {
+        "dbt_expectations.expect_column_values_to_be_unique": {
+          "type": "object",
+          "description": "Validate column values are unique. Properties: config",
+          "properties": {
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_values_to_not_be_null": {
+          "type": "object",
+          "description": "Validate column values are not null. Properties: config",
+          "properties": {
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_values_to_be_null": {
+          "type": "object",
+          "description": "Validate column values are null. Properties: config",
+          "properties": {
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_values_to_be_between": {
+          "type": "object",
+          "description": "Validate column values are within specified range. Properties: min_value, max_value, strictly, config",
+          "properties": {
+            "min_value": {"type": "number", "description": "Minimum value (inclusive)"},
+            "max_value": {"type": "number", "description": "Maximum value (inclusive)"},
+            "strictly": {"type": "boolean", "description": "If true, use strict inequalities"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_values_to_be_in_set": {
+          "type": "object",
+          "required": ["value_set"],
+          "description": "Validate column values are in specified set. Properties: value_set (required), quote_values, config",
+          "properties": {
+            "value_set": {
+              "type": "array",
+              "items": {"type": ["string", "number", "boolean"]},
+              "description": "List of acceptable values"
+            },
+            "quote_values": {"type": "boolean"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_values_to_not_be_in_set": {
+          "type": "object",
+          "required": ["value_set"],
+          "description": "Validate column values are not in specified set. Properties: value_set (required), quote_values, config",
+          "properties": {
+            "value_set": {"type": "array", "items": {"type": ["string", "number", "boolean"]}},
+            "quote_values": {"type": "boolean"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_values_to_be_in_type_list": {
+          "type": "object",
+          "required": ["column_type_list"],
+          "description": "Validate column values match expected data types. Properties: column_type_list (required), config",
+          "properties": {
+            "column_type_list": {
+              "type": "array",
+              "items": {"type": "string"},
+              "description": "List of acceptable data types"
+            },
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_values_to_match_regex": {
+          "type": "object",
+          "required": ["regex"],
+          "description": "Validate column values match regex pattern. Properties: regex (required), is_raw, config",
+          "properties": {
+            "regex": {"type": "string", "description": "Regular expression pattern"},
+            "is_raw": {"type": "boolean", "description": "If true, don't escape the regex"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_values_to_not_match_regex": {
+          "type": "object",
+          "required": ["regex"],
+          "description": "Validate column values do not match regex pattern. Properties: regex (required), is_raw, config",
+          "properties": {
+            "regex": {"type": "string"},
+            "is_raw": {"type": "boolean"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_values_to_match_regex_list": {
+          "type": "object",
+          "required": ["regex_list"],
+          "description": "Validate column values match at least one regex pattern from list. Properties: regex_list (required), match_on, config",
+          "properties": {
+            "regex_list": {"type": "array", "items": {"type": "string"}},
+            "match_on": {"type": "string", "enum": ["any", "all"]},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_values_to_not_match_regex_list": {
+          "type": "object",
+          "required": ["regex_list"],
+          "description": "Validate column values do not match any regex pattern from list. Properties: regex_list (required), config",
+          "properties": {
+            "regex_list": {"type": "array", "items": {"type": "string"}},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_values_to_match_like_pattern": {
+          "type": "object",
+          "required": ["like_pattern"],
+          "description": "Validate column values match SQL LIKE pattern. Properties: like_pattern (required), config",
+          "properties": {
+            "like_pattern": {"type": "string", "description": "SQL LIKE pattern"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_values_to_not_match_like_pattern": {
+          "type": "object",
+          "required": ["like_pattern"],
+          "description": "Validate column values do not match SQL LIKE pattern. Properties: like_pattern (required), config",
+          "properties": {
+            "like_pattern": {"type": "string"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_values_to_match_like_pattern_list": {
+          "type": "object",
+          "required": ["like_pattern_list"],
+          "description": "Validate column values match at least one SQL LIKE pattern from list. Properties: like_pattern_list (required), match_on, config",
+          "properties": {
+            "like_pattern_list": {"type": "array", "items": {"type": "string"}},
+            "match_on": {"type": "string", "enum": ["any", "all"]},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_values_to_not_match_like_pattern_list": {
+          "type": "object",
+          "required": ["like_pattern_list"],
+          "description": "Validate column values do not match any SQL LIKE pattern from list. Properties: like_pattern_list (required), config",
+          "properties": {
+            "like_pattern_list": {"type": "array", "items": {"type": "string"}},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_distinct_count_to_equal": {
+          "type": "object",
+          "required": ["value"],
+          "description": "Validate column has exact number of distinct values. Properties: value (required), config",
+          "properties": {
+            "value": {"type": "integer", "description": "Expected distinct count"},
+            "quote_values": {"type": "boolean"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_distinct_count_to_be_greater_than": {
+          "type": "object",
+          "required": ["value"],
+          "description": "Validate column has more than specified number of distinct values. Properties: value (required), config",
+          "properties": {
+            "value": {"type": "integer"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_distinct_count_to_be_less_than": {
+          "type": "object",
+          "required": ["value"],
+          "description": "Validate column has fewer than specified number of distinct values. Properties: value (required), config",
+          "properties": {
+            "value": {"type": "integer"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_distinct_values_to_be_in_set": {
+          "type": "object",
+          "required": ["value_set"],
+          "description": "Validate all distinct column values are in specified set. Properties: value_set (required), quote_values, config",
+          "properties": {
+            "value_set": {"type": "array", "items": {"type": ["string", "number", "boolean"]}},
+            "quote_values": {"type": "boolean"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_distinct_values_to_contain_set": {
+          "type": "object",
+          "required": ["value_set"],
+          "description": "Validate column distinct values contain all values in specified set. Properties: value_set (required), quote_values, config",
+          "properties": {
+            "value_set": {"type": "array", "items": {"type": ["string", "number", "boolean"]}},
+            "quote_values": {"type": "boolean"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_distinct_values_to_equal_set": {
+          "type": "object",
+          "required": ["value_set"],
+          "description": "Validate column distinct values exactly match specified set. Properties: value_set (required), quote_values, config",
+          "properties": {
+            "value_set": {"type": "array", "items": {"type": ["string", "number", "boolean"]}},
+            "quote_values": {"type": "boolean"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_mean_to_be_between": {
+          "type": "object",
+          "description": "Validate column mean is within specified range. Properties: min_value, max_value, group_by, config",
+          "properties": {
+            "min_value": {"type": "number"},
+            "max_value": {"type": "number"},
+            "group_by": {"type": "array", "items": {"type": "string"}},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_median_to_be_between": {
+          "type": "object",
+          "description": "Validate column median is within specified range. Properties: min_value, max_value, group_by, config",
+          "properties": {
+            "min_value": {"type": "number"},
+            "max_value": {"type": "number"},
+            "group_by": {"type": "array", "items": {"type": "string"}},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_quantile_values_to_be_between": {
+          "type": "object",
+          "required": ["quantile"],
+          "description": "Validate column quantile values are within specified range. Properties: quantile (required), min_value, max_value, group_by, config",
+          "properties": {
+            "quantile": {"type": "number", "minimum": 0, "maximum": 1},
+            "min_value": {"type": "number"},
+            "max_value": {"type": "number"},
+            "group_by": {"type": "array", "items": {"type": "string"}},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_stdev_to_be_between": {
+          "type": "object",
+          "description": "Validate column standard deviation is within specified range. Properties: min_value, max_value, group_by, config",
+          "properties": {
+            "min_value": {"type": "number"},
+            "max_value": {"type": "number"},
+            "group_by": {"type": "array", "items": {"type": "string"}},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_sum_to_be_between": {
+          "type": "object",
+          "description": "Validate column sum is within specified range. Properties: min_value, max_value, group_by, config",
+          "properties": {
+            "min_value": {"type": "number"},
+            "max_value": {"type": "number"},
+            "group_by": {"type": "array", "items": {"type": "string"}},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_min_to_be_between": {
+          "type": "object",
+          "description": "Validate column minimum value is within specified range. Properties: min_value, max_value, group_by, config",
+          "properties": {
+            "min_value": {"type": "number"},
+            "max_value": {"type": "number"},
+            "group_by": {"type": "array", "items": {"type": "string"}},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_max_to_be_between": {
+          "type": "object",
+          "description": "Validate column maximum value is within specified range. Properties: min_value, max_value, group_by, config",
+          "properties": {
+            "min_value": {"type": "number"},
+            "max_value": {"type": "number"},
+            "group_by": {"type": "array", "items": {"type": "string"}},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_most_common_value_to_be_in_set": {
+          "type": "object",
+          "required": ["value_set"],
+          "description": "Validate column's most common value is in specified set. Properties: value_set (required), top_n, config",
+          "properties": {
+            "value_set": {"type": "array", "items": {"type": ["string", "number", "boolean"]}},
+            "top_n": {"type": "integer", "description": "Number of most common values to check"},
+            "quote_values": {"type": "boolean"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_proportion_of_unique_values_to_be_between": {
+          "type": "object",
+          "description": "Validate proportion of unique values in column is within specified range. Properties: min_value, max_value, group_by, config",
+          "properties": {
+            "min_value": {"type": "number", "minimum": 0, "maximum": 1},
+            "max_value": {"type": "number", "minimum": 0, "maximum": 1},
+            "group_by": {"type": "array", "items": {"type": "string"}},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_unique_value_count_to_be_between": {
+          "type": "object",
+          "description": "Validate count of unique column values is within specified range. Properties: min_value, max_value, group_by, config",
+          "properties": {
+            "min_value": {"type": "integer"},
+            "max_value": {"type": "integer"},
+            "group_by": {"type": "array", "items": {"type": "string"}},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_values_to_be_within_n_moving_stdevs": {
+          "type": "object",
+          "required": ["date_part", "period", "lookback_periods", "trend_periods"],
+          "description": "Validate column values are within N standard deviations of a moving average. Properties: date_part (required), period (required), lookback_periods (required), trend_periods (required), sigma_threshold, take_logs, config",
+          "properties": {
+            "date_part": {"type": "string", "enum": ["day", "week", "month", "year"]},
+            "period": {"type": "integer"},
+            "lookback_periods": {"type": "integer"},
+            "trend_periods": {"type": "integer"},
+            "sigma_threshold": {"type": "number"},
+            "take_logs": {"type": "boolean"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_values_to_be_within_n_stdevs": {
+          "type": "object",
+          "description": "Validate column values are within N standard deviations of the mean. Properties: sigma_threshold, config",
+          "properties": {
+            "sigma_threshold": {"type": "number"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_values_to_be_increasing": {
+          "type": "object",
+          "description": "Validate column values are in increasing order. Properties: strictly, sort_column, config",
+          "properties": {
+            "strictly": {"type": "boolean", "description": "If true, values must be strictly increasing"},
+            "sort_column": {"type": "string", "description": "Column to sort by before checking"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_values_to_be_decreasing": {
+          "type": "object",
+          "description": "Validate column values are in decreasing order. Properties: strictly, sort_column, config",
+          "properties": {
+            "strictly": {"type": "boolean"},
+            "sort_column": {"type": "string"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_value_lengths_to_be_between": {
+          "type": "object",
+          "description": "Validate column value lengths are within specified range. Properties: min_value, max_value, config",
+          "properties": {
+            "min_value": {"type": "integer"},
+            "max_value": {"type": "integer"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        },
+        "dbt_expectations.expect_column_value_lengths_to_equal": {
+          "type": "object",
+          "required": ["value"],
+          "description": "Validate column value lengths equal specified value. Properties: value (required), config",
+          "properties": {
+            "value": {"type": "integer"},
+            "config": {"$ref": "#/definitions/test_config"}
+          }
+        }
+      }
+    },
+    "test_config": {
+      "type": "object",
+      "description": "Test configuration options. Available configs: severity (warn/error), error_if (custom failure condition), warn_if (custom warning condition), limit (max failing rows), store_failures (store failures in DB), where (SQL filter), enabled (enable/disable test), tags (test tags), meta (custom metadata)",
+      "properties": {
+        "severity": {
+          "type": "string",
+          "enum": ["warn", "error"],
+          "description": "Test severity level"
+        },
+        "error_if": {
+          "type": "string",
+          "description": "Custom condition for test failure"
+        },
+        "warn_if": {
+          "type": "string",
+          "description": "Custom condition for test warning"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Maximum number of failing rows to return"
+        },
+        "store_failures": {
+          "type": "boolean",
+          "description": "Whether to store test failures in the database"
+        },
+        "where": {
+          "type": "string",
+          "description": "SQL WHERE clause to filter rows for testing"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the test is enabled"
+        },
+        "tags": {
+          "oneOf": [
+            {"type": "string"},
+            {"type": "array", "items": {"type": "string"}}
+          ],
+          "description": "Tags for the test"
+        },
+        "meta": {
+          "type": "object",
+          "description": "Custom metadata for the test"
+        }
+      }
+    }
+  }
+}

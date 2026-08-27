@@ -1,0 +1,498 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "DBT Project Configuration (Stellantis ELT Framework)",
+  "description": "Extended schema for dbt_project.yml with Stellantis ELT Framework custom properties",
+  "type": "object",
+  "required": ["name"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Name of the dbt project"
+    },
+    "version": {
+      "type": "string",
+      "description": "Version of the dbt project"
+    },
+    "config-version": {
+      "type": "number",
+      "default": 2,
+      "description": "dbt configuration version"
+    },
+    "profile": {
+      "type": "string",
+      "description": "Profile to use from profiles.yml"
+    },
+    "require-dbt-version": {
+      "oneOf": [
+        {"type": "string"},
+        {
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      ],
+      "description": "Required dbt version or version range"
+    },
+    "model-paths": {
+      "type": "array",
+      "items": {"type": "string"},
+      "default": ["models"],
+      "description": "Directories to search for models"
+    },
+    "seed-paths": {
+      "type": "array",
+      "items": {"type": "string"},
+      "default": ["seeds"],
+      "description": "Directories to search for seed files"
+    },
+    "test-paths": {
+      "type": "array",
+      "items": {"type": "string"},
+      "default": ["tests"],
+      "description": "Directories to search for tests"
+    },
+    "analysis-paths": {
+      "type": "array",
+      "items": {"type": "string"},
+      "default": ["analyses"],
+      "description": "Directories to search for analyses"
+    },
+    "macro-paths": {
+      "type": "array",
+      "items": {"type": "string"},
+      "default": ["macros"],
+      "description": "Directories to search for macros"
+    },
+    "snapshot-paths": {
+      "type": "array",
+      "items": {"type": "string"},
+      "default": ["snapshots"],
+      "description": "Directories to search for snapshots"
+    },
+    "docs-paths": {
+      "type": "array",
+      "items": {"type": "string"},
+      "default": ["docs"],
+      "description": "Directories to search for docs"
+    },
+    "asset-paths": {
+      "type": "array",
+      "items": {"type": "string"},
+      "default": ["assets"],
+      "description": "Directories containing assets"
+    },
+    "target-path": {
+      "type": "string",
+      "default": "target",
+      "description": "Directory for compiled SQL files"
+    },
+    "log-path": {
+      "type": "string",
+      "default": "logs",
+      "description": "Directory for log files"
+    },
+    "packages-install-path": {
+      "type": "string",
+      "default": "dbt_packages",
+      "description": "Directory for installed packages"
+    },
+    "clean-targets": {
+      "type": "array",
+      "items": {"type": "string"},
+      "default": ["target", "dbt_packages"],
+      "description": "Directories to clean with dbt clean"
+    },
+    "query-comment": {
+      "oneOf": [
+        {"type": "string"},
+        {
+          "type": "object",
+          "properties": {
+            "comment": {"type": "string"},
+            "append": {"type": "boolean"},
+            "job-label": {"type": "boolean"}
+          }
+        }
+      ],
+      "description": "SQL comment to add to queries"
+    },
+    "quoting": {
+      "type": "object",
+      "properties": {
+        "database": {"type": "boolean"},
+        "schema": {"type": "boolean"},
+        "identifier": {"type": "boolean"}
+      },
+      "description": "Default quoting configuration"
+    },
+    "on-run-start": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "string"},
+        {
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      ],
+      "description": "SQL to run at the start of dbt run/test/seed/snapshot"
+    },
+    "on-run-end": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "string"},
+        {
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      ],
+      "description": "SQL to run at the end of dbt run/test/seed/snapshot"
+    },
+    "dispatch": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["macro_namespace", "search_order"],
+        "properties": {
+          "macro_namespace": {"type": "string"},
+          "search_order": {
+            "type": "array",
+            "items": {"type": "string"}
+          }
+        }
+      },
+      "description": "Override macro namespaces"
+    },
+    "vars": {
+      "type": "object",
+      "description": "Global variables available in all models. Framework uses this for configuration across the project.",
+      "properties": {
+        "dbt_constraints": {
+          "type": "object",
+          "description": "Configuration for dbt-constraints package",
+          "properties": {
+            "dbt_constraints_enabled": {
+              "type": "boolean",
+              "description": "Enable or disable dbt-constraints package functionality"
+            }
+          }
+        },
+        "exclude_packages": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "List of dbt packages to exclude from certain operations"
+        },
+        "exclude_paths_from_project": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "List of paths to exclude from project operations"
+        },
+        "project_stellasudo_targets": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "List of target environments where stellasudo operations are enabled"
+        },
+        "untyped_prefix_check_targets": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "List of target environments where untyped table prefix checks are performed"
+        },
+        "project_apply_share_grants_targets": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "List of target environments where share grants should be applied"
+        },
+        "partition_id_placeholder": {
+          "type": "string",
+          "default": "<partition_id>",
+          "description": "Placeholder string for partition ID (default: '<partition_id>')"
+        },
+        "file_types": {
+          "type": "array",
+          "items": {"type": "string", "enum": ["positional", "csv", "xml", "json", "parquet"]},
+          "default": ["positional", "csv", "xml", "json", "parquet"],
+          "description": "List of supported file types (default: ['positional', 'csv', 'xml', 'json', 'parquet'])"
+        },
+        "confidentiality_values": {
+          "type": "array",
+          "items": {"type": "string", "enum": ["C1", "C2", "C3", "PI"]},
+          "default": ["C1", "C2", "C3", "PI"],
+          "description": "List of confidentiality values (default: ['C1', 'C2', 'C3', 'PI'])"
+        },
+        "project_tag_object": {
+          "type": "string",
+          "default": "DB_MANAGEMENT.IT_TAGS.PRODUCT_SECURITY",
+          "description": "Fully-qualified Snowflake tag object set by the project tag feature (default: 'DB_MANAGEMENT.IT_TAGS.PRODUCT_SECURITY')"
+        },
+        "snowflake_tech_framework_db_name": {
+          "type": "string",
+          "default": "DB_TECH_FRAMEWORK",
+          "description": "Base name of the Snowflake tech framework database (DG_ADMIN). The environment suffix (e.g. '_STAGE', '_LAB') is appended based on the target (default: 'DB_TECH_FRAMEWORK')"
+        },
+        "untyped_table_prefix": {
+          "type": "string",
+          "default": "UT_",
+          "description": "Prefix for untyped tables (default: 'UT_')"
+        },
+        "untyped_table_retention_days": {
+          "type": "integer",
+          "default": 7,
+          "description": "Number of days to retain untyped tables (default: 7)"
+        },
+        "ingestion_error_threshold": {
+          "type": "integer",
+          "default": 1000,
+          "description": "Threshold for discarded rows at ingestion after which an error is raised (default: 1000)"
+        },
+        "transformation_error_threshold": {
+          "type": "integer",
+          "default": 1000,
+          "description": "Threshold for discarded rows at transformation after which an error is raised (default: 1000)"
+        },
+        "load_process_table_materializations": {
+          "type": "array",
+          "items": {"type": "string"},
+          "default": ["append", "delete", "integral", "merge", "replace", "update"],
+          "description": "List of supported materializations for load process tables (default: ['append', 'delete', 'integral', 'merge', 'replace', 'update'])"
+        },
+        "project_materializations": {
+          "type": "array",
+          "items": {"type": "string"},
+          "default": ["append", "delete", "integral", "merge", "replace", "update", "empty", "format_check", "c_view", "ephemeral"],
+          "description": "List of supported materializations for project tables (default: ['append', 'delete', 'integral', 'merge', 'replace', 'update', 'empty', 'format_check', 'c_view', 'ephemeral'])"
+        },
+        "project_materializations_env": {
+          "type": "array",
+          "items": {"type": "string"},
+          "default": ["dev", "prod", "stage"],
+          "description": "List of supported environments for project tables (default: ['dev', 'prod', 'stage'])"
+        },
+        "production_env": {
+          "type": "array",
+          "items": {"type": "string"},
+          "default": ["prod", "stage"],
+          "description": "List of production environments (default: ['prod', 'stage'])"
+        },
+        "default_technical_columns": {
+          "type": "object",
+          "default": {"DT_INGESTION_TIMESTAMP": "timestamp_ntz"},
+          "description": "Dictionary of default technical columns and their data types (default: {'DT_INGESTION_TIMESTAMP': 'timestamp_ntz'})",
+          "patternProperties": {
+            ".*": {"type": "string"}
+          }
+        },
+        "no_concat_schema_env": {
+          "type": "array",
+          "items": {"type": "string"},
+          "default": ["lab", "prod", "stage"],
+          "description": "List of environments where schema concatenation is not allowed (default: ['lab', 'prod', 'stage'])"
+        },
+        "no_creation_schema_env": {
+          "type": "array",
+          "items": {"type": "string"},
+          "default": ["personal"],
+          "description": "List of environments where schema creation is not allowed (default: ['personal'])"
+        },
+        "no_db_suffix_source_env": {
+          "type": "array",
+          "items": {"type": "string"},
+          "default": ["personal", "lab"],
+          "description": "List of environments where database suffix is not appended for source tables (default: ['personal', 'lab'])"
+        },
+        "adls_storage_integration_lab": {
+          "type": "string",
+          "default": "LZ_LAB",
+          "description": "Name of the ADLS storage integration for lab environment (default: 'LZ_LAB')"
+        },
+        "adls_storage_integration_lab_c3": {
+          "type": "string",
+          "default": "LZ_C3_LAB",
+          "description": "Name of the ADLS storage integration for lab environment with C3 confidentiality (default: 'LZ_C3_LAB')"
+        },
+        "adls_storage_integration_stage": {
+          "type": "string",
+          "default": "LZ_STAGE",
+          "description": "Name of the ADLS storage integration for stage environment (default: 'LZ_STAGE')"
+        },
+        "adls_storage_integration_stage_c3": {
+          "type": "string",
+          "default": "LZ_C3_STAGE",
+          "description": "Name of the ADLS storage integration for stage environment with C3 confidentiality (default: 'LZ_C3_STAGE')"
+        },
+        "adls_storage_integration_stage_pi": {
+          "type": "string",
+          "default": "LZ_PI_STAGE",
+          "description": "Name of the ADLS storage integration for stage environment with PI confidentiality (default: 'LZ_PI_STAGE')"
+        },
+        "adls_storage_integration_prod": {
+          "type": "string",
+          "default": "LZ_PROD",
+          "description": "Name of the ADLS storage integration for production environment (default: 'LZ_PROD')"
+        },
+        "adls_storage_integration_prod_c3": {
+          "type": "string",
+          "default": "LZ_C3_PROD",
+          "description": "Name of the ADLS storage integration for production environment with C3 confidentiality (default: 'LZ_C3_PROD')"
+        },
+        "adls_storage_integration_prod_pi": {
+          "type": "string",
+          "default": "LZ_PI_PROD",
+          "description": "Name of the ADLS storage integration for production environment with PI confidentiality (default: 'LZ_PI_PROD')"
+        },
+        "region_code_mapping": {
+          "type": "object",
+          "description": "Dictionary mapping landing zone names to region codes",
+          "default": {
+            "cnlandingzone": "cn",
+            "eelandingzone": "ee",
+            "eflandingzone": "ef",
+            "eplandingzone": "ep",
+            "ialandingzone": "ia",
+            "malandingzone": "ma",
+            "melandingzone": "me",
+            "nalandingzone": "na",
+            "salandingzone": "sa"
+          },
+          "patternProperties": {
+            ".*": {"type": "string"}
+          }
+        },
+        "insert_rows_method": {
+          "type": "string",
+          "default": "max_query_size",
+          "description": "Method to use for inserting rows (default: 'max_query_size')"
+        },
+        "query_max_size": {
+          "type": "integer",
+          "default": 1000000,
+          "description": "Maximum query size in bytes (default: 1000000)"
+        },
+        "unload_default_max_file_size": {
+          "type": "integer",
+          "default": 64000000,
+          "description": "Default maximum file size for unloading data in bytes (default: 64000000)"
+        },
+        "unload_file_name_prefix": {
+          "type": "string",
+          "default": "dbt_unload_temp",
+          "description": "Prefix for unloaded file names (default: 'dbt_unload_temp')"
+        },
+        "default_loader": {
+          "type": "string",
+          "default": "copyinto_from_adls",
+          "description": "Default loader for loading data (default: 'copyinto_from_adls')"
+        },
+        "possible_loaders": {
+          "type": "array",
+          "items": {"type": "string"},
+          "default": ["copyinto_from_adls", "copyinto_from_adls_si", "copyinto_to_adls", "copyinto_from_databricks", "copyinto_from_s3", "copyinto_to_s3"],
+          "description": "List of possible loaders for loading data (default: ['copyinto_from_adls', 'copyinto_from_adls_si', 'copyinto_to_adls', 'copyinto_from_databricks', 'copyinto_from_s3', 'copyinto_to_s3'])"
+        },
+        "possible_shares": {
+          "type": "array",
+          "items": {"type": "string"},
+          "default": ["SHARE_EE", "SHARE_EF", "SHARE_EP", "DB_SL_LM", "DB_SL_ME"],
+          "description": "List of possible Snowflake shares (default: ['SHARE_EE', 'SHARE_EF', 'SHARE_EP', 'DB_SL_LM', 'DB_SL_ME'])"
+        },
+        "personal_target_database": {
+          "type": "string",
+          "default": "DB_USER_LAB",
+          "description": "Target database for personal use (default: 'DB_USER_LAB')"
+        },
+        "dbt_docs_commands": {
+          "type": "array",
+          "items": {"type": "string"},
+          "default": ["dbt docs generate", "dbt docs serve"],
+          "description": "List of dbt documentation commands (default: ['dbt docs generate', 'dbt docs serve'])"
+        },
+        "dbt_build_commands": {
+          "type": "array",
+          "items": {"type": "string"},
+          "default": ["dbt build"],
+          "description": "List of dbt build commands (default: ['dbt build'])"
+        },
+        "dbt_cicd_commands": {
+          "type": "array",
+          "items": {"type": "string"},
+          "default": ["dbt prj_cicd"],
+          "description": "List of dbt CI/CD commands (default: ['dbt prj_cicd'])"
+        },
+        "if_ensure_single_process_execution_per_dag_run": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable second level of restartability on stla_utils (default: false)"
+        },
+        "possible_domain_to_grant": {
+          "type": "array",
+          "items": {"type": "string"},
+          "default": ["VHC", "VHI", "CRM", "ENG", "MFG", "SCM", "QLT", "PUR", "HRC", "FIN", "SAL", "AFS", "BNK", "CXS", "CEC", "INS", "CMN", "PLA", "FMK", "ICT"],
+          "description": "List of domains to grant permissions to. Used only by apply_schema_grants macro (default: ['VHC', 'VHI', 'CRM', 'ENG', 'MFG', 'SCM', 'QLT', 'PUR', 'HRC', 'FIN', 'SAL', 'AFS', 'BNK', 'CXS', 'CEC', 'INS', 'CMN', 'PLA', 'FMK', 'ICT'])"
+        },
+        "not_allowed_stage_dev_commands": {
+          "type": "array",
+          "items": {"type": "string"},
+          "default": ["dbt run", "dbt build"],
+          "description": "List of dbt commands not allowed on stage environment (default: ['dbt run', 'dbt build'])"
+        },
+        "default_dmfs": {
+          "type": "array",
+          "items": {"type": "string"},
+          "default": ["freshness", "row_count"],
+          "description": "Default Data Metric Functions applied to tables matching the regex pattern (default: ['freshness', 'row_count'])"
+        },
+        "apply_default_dmf_to_regex": {
+          "type": "string",
+          "default": "^(ent|dim|dm|fct|ft)_.*",
+          "description": "Regex pattern for table names that should have default DMFs applied automatically (default: '^(ent|dim|dm|fct|ft)_.*')"
+        },
+        "project_dmf_targets": {
+          "type": "array",
+          "items": {"type": "string"},
+          "default": ["prod", "stage"],
+          "description": "Target environments where DMFs should be applied (default: ['prod', 'stage'])"
+        }
+      }
+    },
+    "models": {
+      "type": "object",
+      "description": "Model configurations in dbt_project.yml. For detailed model/source properties, use schema/property files (models.yml, sources.yml, etc.)",
+      "patternProperties": {
+        ".*": {"type": "object"}
+      }
+    },
+    "seeds": {
+      "type": "object",
+      "description": "Seed configurations",
+      "patternProperties": {
+        ".*": {"type": "object"}
+      }
+    },
+    "snapshots": {
+      "type": "object",
+      "description": "Snapshot configurations",
+      "patternProperties": {
+        ".*": {"type": "object"}
+      }
+    },
+    "tests": {
+      "type": "object",
+      "description": "Test configurations",
+      "patternProperties": {
+        ".*": {"type": "object"}
+      }
+    },
+    "data_tests": {
+      "type": "object",
+      "description": "Data test configurations (alias for tests in dbt v1.5+)",
+      "patternProperties": {
+        ".*": {"type": "object"}
+      }
+    },
+    "sources": {
+      "type": "object",
+      "description": "Source configurations",
+      "patternProperties": {
+        ".*": {"type": "object"}
+      }
+    }
+  }
+}

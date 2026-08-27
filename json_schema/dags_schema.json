@@ -1,0 +1,1038 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ELT Framework Airflow DAG Configuration",
+  "description": "Schema for dags.yml configuration file used in the ELT framework with Airflow orchestration",
+  "type": "object",
+  "required": ["cloud", "platform", "domain_name", "project_name", "framework_version", "stla_utils_version", "dags"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "description": "Version of the configuration file format"
+    },
+    "processing_mode": {
+      "type": "string",
+      "enum": ["nrt", "batch"],
+      "default": "batch",
+      "description": "Processing mode for the DAG"
+    },
+    "el_fmk_version": {
+      "type": "string",
+      "description": "Version of the EL framework"
+    },
+    "cloud": {
+      "type": "string",
+      "enum": ["aws", "azure"],
+      "description": "Cloud provider"
+    },
+    "repo_name": {
+      "type": "string",
+      "description": "Github repo name"
+    },
+    "framework_region": {
+      "type": "string",
+      "description": "Framework region code (e.g., ee, ef, ep, na, sa, mea)"
+    },
+    "platform": {
+      "type": "string",
+      "enum": ["snowflake_global", "lakehouse_global", "snowflake_test", "snowflake_ee", "snowflake_na", "snowflake_na_cdp", "lakehouse_na", "snowflake_sa", "snowflake_mea", "snowflake_lpm"],
+      "description": "Snowflake platform identifier"
+    },
+    "teams_webhook_url": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri",
+          "description": "Teams webhook URL"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "stage": { "type": "string", "format": "uri" },
+            "prod": { "type": "string", "format": "uri" }
+          },
+          "minProperties": 1,
+          "description": "Per-target Teams webhook URLs"
+        }
+      ],
+      "description": "Optional Teams webhook URL for notification integration. Can be a string or a dict with 'stage' and 'prod' keys to set different URLs per target environment"
+    },
+    "notification_email_list": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "email"
+      },
+      "description": "Optional email addresses list for notification integration"
+    },
+    "deadline_alert_interval": {
+      "type": "integer",
+      "description": "Optional interval in minutes for deadline alerts notification"
+    },
+    "warning_options": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Optional list of warning options to enable"
+    },
+    "is_dgtool": {
+      "type": "boolean",
+      "description": "Option to get alerting from dgtool"
+    },
+    "framework_version": {
+      "type": "string",
+      "description": "Version of the dbt framework to use"
+    },
+    "image_version": {
+      "type": "string",
+      "description": "Docker image version used to run dbt"
+    },
+    "stla_utils_version": {
+      "type": "string",
+      "description": "Version of the stla-utils package"
+    },
+    "domain_name": {
+      "type": "string",
+      "enum": [
+        "afs", "bnk", "cec", "cmn", "crm", "cxs", "dlk", "edw", "eng", "fin", "fmk", "gpm", "hrc", "ict", "ins", "lpm", "mea", "mfg", "pla", "pur", "qlt", "rna", "rsa", "sal", "scm", "vhc", "vhi"
+      ],
+      "description": "The business domain of the project (include region codes)"
+    },
+    "business_domain_code": {
+      "type": "string",
+      "enum": [
+        "afs", "com", "crp", "dlr", "eng", "fin", "hrc", "ict", "mfg", "mkt", "prc", "pdt", "qlt", "sal", "scm", "trn", "wty", "cxs", "dco", "din", "cdp",
+        "vhc", "vhi", "crm", "pur", "bnk", "cec", "ins", "cmn", "pla", "fmk", "dlk", "gpm", "rna", "rsa", "lpm", "mea", "edw"
+      ],
+      "description": "The business domain code of the project (exclude region codes), this should be different compare to domain_name, used in regional snowflake accounts. Mandatory for snowflake_na and snowflake_na_cdp platforms."
+    },
+    "project_name": {
+      "type": "string",
+      "description": "The project name"
+    },
+    "l1_ownership": {
+      "type": "string",
+      "description": "Level 1 RUN ownership tag. Used in Airflow DAG tags."
+    },
+    "l2_ownership": {
+      "type": "string",
+      "description": "Level 2 RUN ownership tag. Used in Airflow DAG tags."
+    },
+    "ci_check_level": {
+      "type": "string",
+      "enum": ["basic", "full"],
+      "description": "CI level: basic or full. Must be full for prod"
+    },
+    "if_auto_dag_generation": {
+      "type": "boolean",
+      "description": "Whether to auto-generate DAGs from dags.yml"
+    },
+    "dags": {
+      "type": "array",
+      "description": "List of DAG configurations",
+      "items": {
+        "$ref": "#/definitions/dag"
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "platform": {
+        "enum": ["snowflake_na", "snowflake_na_cdp"]
+      }
+    },
+    "required": ["platform"]
+  },
+  "then": {
+    "required": ["business_domain_code"]
+  },
+  "definitions": {
+    "dag": {
+      "type": "object",
+      "required": ["dag_name"],
+      "additionalProperties": false,
+      "properties": {
+        "dag_name": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_]+$",
+          "description": "Unique name of the DAG. Alphanumeric and underscores only"
+        },
+        "el_fmk_version": {
+          "type": "string",
+          "description": "Version of the EL framework for this DAG (overrides global el_fmk_version if set)"
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional description of the DAG"
+        },
+        "start_date": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Start date for the DAG as [year, month, day], required for weekly/monthly DAGs"
+        },
+        "is_active_for_prod": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether to deploy this DAG to production"
+        },
+        "cron": {
+          "oneOf": [
+            {
+              "type": "string",
+              "description": "Cron expression for scheduling (e.g. 0 4 * * *), Can be a dict with 'stage' and 'prod' keys to set different schedules per target environment"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "stage": {
+                  "type": "string"
+                },
+                "prod": {
+                  "type": "string"
+                }
+              },
+              "minProperties": 1,
+              "description": "Different cron schedules per environment. Can be a dict with 'stage' and 'prod' keys to set different schedules per target environment"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "maxProperties": 0,
+              "description": "Empty object to disable scheduling"
+            }
+          ],
+          "description": "DAG scheduling configuration. Can be a cron string, a dict with 'stage' and 'prod' keys for environment-specific schedules, or an empty object to disable scheduling"
+        },
+        "timezone": {
+          "type": "string",
+          "description": "Optional timezone for scheduling"
+        },
+        "storage_size": {
+          "type": "string",
+          "pattern": "^\\d+Gi$",
+          "description": "Optional PVC size override (e.g. 100Gi)"
+        },
+        "teams_webhook_url": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uri",
+              "description": "Teams webhook URL"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "stage": { "type": "string", "format": "uri" },
+                "prod": { "type": "string", "format": "uri" }
+              },
+              "minProperties": 1,
+              "description": "Per-target Teams webhook URLs"
+            }
+          ],
+          "description": "Optional Teams webhook URL for notification integration. Can be a string or a dict with 'stage' and 'prod' keys to set different URLs per target environment"
+        },
+        "notification_email_list": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "email"
+          },
+          "description": "Optional email addresses list for notification integration"
+        },
+        "warning_options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Optional list of warning options to enable"
+        },
+        "is_dgtool": {
+          "type": "boolean",
+          "description": "Option to get alerting from dgtool"
+        },
+        "default_args": {
+          "type": "object",
+          "description": "Optional dict to override/extend default DAG arguments",
+          "additionalProperties": false,
+          "properties": {
+            "retries": {
+              "type": "integer"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "depends_on_past": {
+              "type": "boolean"
+            },
+            "priority_weight": {
+              "type": "integer"
+            }
+          }
+        },
+        "dag_id_prefix": {
+          "type": "string",
+          "enum": ["dbt", "el", "elt", "cmn", "stellai"],
+          "default": "dbt",
+          "description": "Optional prefix for DAG ID"
+        },
+        "max_active_runs": {
+          "type": "integer",
+          "default": 1,
+          "description": "Max concurrent DAG runs"
+        },
+        "max_active_tasks": {
+          "type": "integer",
+          "default": 8,
+          "description": "Max concurrent tasks"
+        },
+        "max_consecutive_failed_dag_runs": {
+          "type": "integer",
+          "default": 5,
+          "description": "Max DAG failures before disabling"
+        },
+        "has_downstream_adf_pipeline": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enables ADF pipeline triggering"
+        },
+        "dag_log_level": {
+          "type": "string",
+          "enum": ["INFO", "DEBUG"],
+          "description": "Log level for the DAG"
+        },
+        "if_skip_end_dag_trigger": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether to skip the end DAG trigger"
+        },
+        "day_of_month_gate": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31,
+          "description": "When set, auto-generates a monthly gate ShortCircuitOperator as the first task. The DAG only proceeds on this day of the month. Adds a 'skip_date_check' boolean Param for manual reruns. Useful for monthly DAGs triggered by daily upstream datasets."
+        },
+        "if_log_dag_status": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether to log DAG status (required when has_downstream_adf_pipeline or has_adf_sensor is true)"
+        },
+        "processing_mode": {
+          "type": "string",
+          "enum": ["nrt", "batch"],
+          "default": "batch",
+          "description": "Processing mode for the DAG"
+        },
+        "is_lift_n_shift": {
+          "type": "boolean",
+          "default": false,
+          "description": "If lift and shift"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Optional list of strings for Airflow tags"
+        },
+        "tasks": {
+          "type": "array",
+          "description": "List of tasks in the DAG",
+          "items": {
+            "$ref": "#/definitions/task"
+          }
+        },
+        "triggers": {
+          "type": "array",
+          "description": "List of triggers that kick off the DAG",
+          "items": {
+            "$ref": "#/definitions/trigger"
+          }
+        }
+      }
+    },
+    "task": {
+      "type": "object",
+      "required": ["task_name", "command_type"],
+      "additionalProperties": false,
+      "properties": {
+        "task_name": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_]+$",
+          "description": "Unique task name. Alphanumeric and underscores only"
+        },
+        "command_type": {
+          "type": "string",
+          "enum": [
+            "empty",
+            "dbt load",
+            "dbt unload",
+            "dbt build",
+            "dbt run",
+            "dbt run-operation",
+            "dbt test",
+            "dbt seed",
+            "dbt snapshot",
+            "dbt source freshness",
+            "dbt debug",
+            "el init",
+            "el partition",
+            "el run",
+            "el out",
+            "td run",
+            "foundry run",
+            "orchestration qlik",
+            "orchestration file_sensor",
+            "orchestration logic_apps",
+            "orchestration custom",
+            "powerbi dataflow",
+            "powerbi dataset",
+            "databricks run",
+            "nrt init",
+            "monitoring project",
+            "monitoring query",
+            "dbt clone_relations",
+            "dbt cortex"
+          ],
+          "description": "What the task will run"
+        },
+        "options": {
+          "type": ["string", "null"],
+          "description": "CLI flags like --select, --vars"
+        },
+        "config_yml_path": {
+          "type": "string",
+          "description": "EL tasks: path to config file. 'dbt cortex' tasks (RESERVED/INTERNAL, not user-facing for now): path to the cortex objects yml, must start with 'dbt/'"
+        },
+        "compute_resources_requests": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "memory": {
+              "type": "string",
+              "pattern": "^\\d+[MGT]i$"
+            },
+            "cpu": {
+              "type": "string",
+              "pattern": "^\\d+m?$"
+            }
+          },
+          "description": "Compute resources to request for the task"
+        },
+        "dbt_unload_config_yml_path": {
+          "type": "string",
+          "description": "el out only. Path to unload config"
+        },
+        "max_dbt_load_files": {
+          "type": "integer",
+          "description": "dbt load only. Max number of files to copy"
+        },
+        "clone_overwrite": {
+          "type": "boolean",
+          "description": "dbt clone_relations only. If true, clean existing target relations before cloning"
+        },
+        "clone_backup": {
+          "type": "boolean",
+          "description": "dbt clone_relations only. Requires clone_overwrite: true. If true, backs up each stage relation to <name>_CLONE_BKP before dropping it"
+        },
+        "skip_technical_relations": {
+          "type": "boolean",
+          "description": "dbt clone_relations only. Defaults to true. If true, only the main relation is cleaned/cloned. If false, also cleans and clones the technical (admin/rejects) relations (BAD_/DSC_/REC_) that exist in the source environment"
+        },
+        "source_type": {
+          "type": "string",
+          "enum": ["sql_database", "rest_api", "filesystem", "sharepoint", "azure_table", "foundry", "custom", "unstructured"],
+          "description": "EL only. Source type name"
+        },
+        "resource_name": {
+          "type": "string",
+          "enum": [
+            "sql_tables",
+            "generic_rest_api",
+            "rest_api_with_incremental_cursor_complete",
+            "parse_files",
+            "copy_files",
+            "sharepoint_files",
+            "sharepoint_list",
+            "sharepoint_copy_files",
+            "azure_table_full_mode",
+            "foundry_dataset_last_transaction",
+            "custom_resources",
+            "custom_source",
+            "copy_files_to_sharepoint",
+            "copy_files_to_database",
+            "copy_files_to_custom_destination",
+            "parse_documents",
+            "chunk_documents"
+          ],
+          "description": "EL only. Resource identifier in source config"
+        },
+        "sensor_warning_timeout": {
+          "type": "integer",
+          "description": "Time (in min) before warning if file missing"
+        },
+        "sensor_timeout": {
+          "type": "integer",
+          "description": "Time (in min) before timeout if file missing"
+        },
+        "sensor_deferrable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether the sensor can be deferred"
+        },
+        "deferrable": {
+          "type": "boolean",
+          "description": "Whether the task can be deferred"
+        },
+        "partition_id": {
+          "type": ["string", "integer"],
+          "description": "Partition ID for loading specific partitions"
+        },
+        "number_of_partitions": {
+          "type": "integer",
+          "description": "For el init and el partition. Number of partitions to create"
+        },
+        "custom_env_vars": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "stage": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "prod": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              },
+              "anyOf": [
+                {"required": ["stage"]},
+                {"required": ["prod"]}
+              ],
+              "description": "Environment-specific configuration with stage/prod keys"
+            },
+            {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "not": {
+                  "enum": ["stage", "prod"]
+                }
+              },
+              "description": "Simple key-value pairs for environment variables"
+            }
+          ],
+          "description": "Dictionary of extra environment variables. Can be defined as simple key-value pairs or as a dict with 'stage' and 'prod' keys to set different values per target environment"
+        },
+        "use_mandatory_files_as_trigger": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether to wait for mandatory files before running"
+        },
+        "snowflake_warehouse": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "stage": {
+                  "type": "string"
+                },
+                "prod": {
+                  "type": "string"
+                }
+              }
+            }
+          ],
+          "description": "Optional Snowflake warehouse override. Can be a string or a dict with 'stage' and 'prod' keys to set different values per target environment"
+        },
+        "snowflake_role": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "stage": {
+                  "type": "string"
+                },
+                "prod": {
+                  "type": "string"
+                }
+              }
+            }
+          ],
+          "description": "Optional Snowflake role override. Can be a string or a dict with 'stage' and 'prod' keys to set different values per target environment"
+        },
+        "snowflake_user_id": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "stage": {
+                  "type": "string"
+                },
+                "prod": {
+                  "type": "string"
+                }
+              }
+            }
+          ],
+          "description": "Optional Snowflake user override. Can be a string or a dict with 'stage' and 'prod' keys to set different values per target environment"
+        },
+        "td_workflow_timeout": {
+          "type": "integer",
+          "description": "Timeout in minutes for Treasure Data workflows"
+        },
+        "td_workflow_endpoint": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "stage": {
+                  "type": "string"
+                },
+                "prod": {
+                  "type": "string"
+                }
+              }
+            }
+          ],
+          "description": "Required for td run. Endpoint to call. Can be a string or a dict with 'stage' and 'prod' keys to set different values per target environment"
+        },
+        "foundry_schedule_timeout": {
+          "type": "integer",
+          "description": "Timeout in minutes for Foundry schedules"
+        },
+        "foundry_schedule_rid": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "stage": {
+                  "type": "string"
+                },
+                "prod": {
+                  "type": "string"
+                }
+              }
+            }
+          ],
+          "description": "Required for foundry run. Foundry schedule RID. Can be a string or a dict with 'stage' and 'prod' keys to set different values per target environment"
+        },
+        "foundry_base_url": {
+          "type": "string",
+          "format": "uri",
+          "description": "Required for foundry run. Foundry base URL"
+        },
+        "group_name": {
+          "type": "string",
+          "description": "Required for PowerBI tasks. Name of the PowerBI Workspace"
+        },
+        "wait_for_termination": {
+          "type": "boolean",
+          "description": "If wait until task termination, for powerbi tasks"
+        },
+        "check_interval": {
+          "type": "integer",
+          "default": 300,
+          "description": "the check_interval for follow up powerbi refresh status, default to 300"
+        },
+        "powerbi_objects_list": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Required for PowerBI tasks. List of PowerBI object names to be refreshed"
+        },
+        "task_domain_name": {
+          "type": "string",
+          "description": "Optional override domain at task level"
+        },
+        "task_depends_on": {
+          "oneOf": [
+            {
+              "type": "string",
+              "const": "previous",
+              "description": "Depend on the previous task"
+            },
+            {
+              "type": "string",
+              "not": {
+                "const": "previous"
+              },
+              "description": "Depend on a specific task by name"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "List of task names to depend on"
+            }
+          ],
+          "description": "Task dependency (e.g. 'previous', a specific task name, or list of task names)"
+        },
+        "if_one_table_per_task": {
+          "type": "boolean",
+          "description": "Whether to create one task per table"
+        },
+        "if_skip_el_monitoring_task": {
+          "type": "boolean",
+          "description": "Whether to skip the EL monitoring task"
+        },
+        "nrt_refresh_frenquency_minutes": {
+          "type": "integer",
+          "default": 5,
+          "description": "NRT refresh frequency in minutes"
+        },
+        "dataset_name": {
+          "type": "string",
+          "description": "Dataset name for EL tasks (overrides default config_yml_path.stem)"
+        },
+        "monitoring_dict": {
+          "type": "object",
+          "description": "Configuration for monitoring tasks",
+          "additionalProperties": false,
+          "properties": {
+            "monitoring_query": {
+              "type": "string",
+              "description": "SQL query for monitoring (SELECT or WITH statements only, must include LIMIT <= 1000)"
+            },
+            "message_subject": {
+              "type": "string",
+              "description": "Subject line for notifications"
+            },
+            "message_body": {
+              "type": "string",
+              "description": "Body text for notifications"
+            },
+            "notification_email_list": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "email"
+              },
+              "description": "List of email addresses for notifications"
+            },
+            "teams_webhook_url_list": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uri"
+              },
+              "description": "List of Teams webhook URLs for notifications"
+            },
+            "monitoring_project_severity": {
+              "type": "string",
+              "enum": ["warning", "error"],
+              "default": "warning",
+              "description": "Severity level for monitoring project"
+            },
+            "skip_notification_if_empty_result": {
+              "type": "boolean",
+              "default": false,
+              "description": "Whether to skip notification if query returns empty result"
+            }
+          }
+        },
+        "databricks_job_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^\\d+$",
+              "description": "Job ID must contain only digits, e.g., 829163030885422"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "stage": {
+                  "type": "string",
+                  "pattern": "^\\d+$"
+                },
+                "prod": {
+                  "type": "string",
+                  "pattern": "^\\d+$"
+                }
+              }
+            }
+          ],
+          "description": "Databricks job ID for databricks run command_type. Must contain only digits (e.g., 829163030885422). Can be a string or a dict with 'stage' and 'prod' keys to set different values per target environment"
+        },
+        "databricks_job_name": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "stage": {
+                  "type": "string"
+                },
+                "prod": {
+                  "type": "string"
+                }
+              }
+            }
+          ],
+          "description": "Databricks job name for databricks run command_type. Can be a string or a dict with 'stage' and 'prod' keys to set different values per target environment"
+        },
+        "orchestration_type": {
+          "type": "string",
+          "enum": ["qlik_refresh", "file_sensor", "custom", "logic_apps"],
+          "description": "Type of orchestration for orchestration command types"
+        },
+        "powerbi_refresh_timeout": {
+          "type": "integer",
+          "default": 21600,
+          "description": "PowerBI refresh timeout in seconds (default 6 hours)"
+        },
+        "additional_kwargs": {
+          "type": "object",
+          "description": "Additional kwargs for Airflow operator",
+          "additionalProperties": false,
+          "properties": {
+            "get_logs": {
+              "type": "boolean"
+            },
+            "retries": {
+              "type": "integer"
+            },
+            "retry_delay": {
+              "type": "integer"
+            },
+            "job_parameters": {
+              "type": "object",
+              "description": "Key-value parameters passed to a Databricks job run (databricks run command_type only)",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "trigger": {
+      "type": "object",
+      "required": ["trigger_type", "trigger_name", "trigger_params"],
+      "additionalProperties": false,
+      "properties": {
+        "trigger_type": {
+          "type": "string",
+          "enum": ["upstream_dags", "file_sensor", "replication_sensor", "adf_sensor"],
+          "description": "Type of trigger"
+        },
+        "trigger_name": {
+          "type": "string",
+          "description": "Unique name for the trigger"
+        },
+        "trigger_params": {
+          "type": "object",
+          "description": "Configuration fields per trigger type",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/upstream_dags_trigger_params"
+            },
+            {
+              "$ref": "#/definitions/file_sensor_trigger_params"
+            },
+            {
+              "$ref": "#/definitions/replication_sensor_trigger_params"
+            },
+            {
+              "$ref": "#/definitions/adf_sensor_trigger_params"
+            }
+          ]
+        }
+      }
+    },
+    "upstream_dags_trigger_params": {
+      "type": "object",
+      "required": ["dag_ids"],
+      "properties": {
+        "dag_ids": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Single DAG ID"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Group of DAG IDs (opposite logic applied: if top-level is OR then & is used, if top-level is AND then | is used)"
+              }
+            ]
+          },
+          "description": "List of upstream DAG IDs or groups. Mix single strings and arrays for complex logic. Examples: ['dag1', 'dag2'] with AND → (Asset('trigger/dag1') & Asset('trigger/dag2')) | ['dag1', ['dag2', 'dag3']] with OR → (Asset('trigger/dag1') | (Asset('trigger/dag2') & Asset('trigger/dag3'))) | [['dag1', 'dag2'], 'dag3'] with AND → ((Asset('trigger/dag1') | Asset('trigger/dag2')) & Asset('trigger/dag3'))"
+        },
+        "upstream_dag_logic": {
+          "type": "string",
+          "enum": ["AND", "OR"],
+          "default": "AND",
+          "description": "Top-level operator between items: AND (uses &, all items must complete) or OR (uses |, any item can complete). Groups automatically use the opposite operator."
+        }
+      },
+      "additionalProperties": false,
+      "examples": [
+        {
+          "dag_ids": ["ingest_dag_1", "ingest_dag_2"],
+          "upstream_dag_logic": "AND"
+        },
+        {
+          "dag_ids": ["primary_dag", ["backup_dag_a", "backup_dag_b"]],
+          "upstream_dag_logic": "OR"
+        }
+      ]
+    },
+    "file_sensor_trigger_params": {
+      "type": "object",
+      "required": ["file_folder_path", "file_name_startswith"],
+      "properties": {
+        "file_folder_path": {
+          "type": "string",
+          "description": "Folder path to monitor"
+        },
+        "file_name_startswith": {
+          "type": "string",
+          "description": "File name prefix to look for"
+        },
+        "confidentiality_tag": {
+          "type": "string",
+          "description": "Confidentiality tag (required for AWS platforms)"
+        },
+        "warning_timeout": {
+          "type": "integer",
+          "default": 2700,
+          "description": "Time (in seconds) before warning if file missing (default 45 minutes)"
+        },
+        "timeout": {
+          "type": "integer",
+          "default": 5400,
+          "description": "Time (in seconds) before timeout if file missing (default 90 minutes)"
+        },
+        "poke_interval": {
+          "type": "integer",
+          "default": 300,
+          "description": "Interval between checks in seconds (default 5 minutes)"
+        },
+        "deferrable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether the sensor can be deferred"
+        },
+        "soft_fail": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether to soft fail on timeout"
+        }
+      },
+      "additionalProperties": false
+    },
+    "replication_sensor_trigger_params": {
+      "type": "object",
+      "required": ["replication_view_full_name"],
+      "properties": {
+        "replication_view_full_name": {
+          "type": "string",
+          "description": "Full name of replication view (DB.SCHEMA.VIEW)"
+        },
+        "warning_timeout": {
+          "type": "integer",
+          "default": 2700,
+          "description": "Time (in seconds) before warning (default 45 minutes)"
+        },
+        "timeout": {
+          "type": "integer",
+          "default": 5400,
+          "description": "Time (in seconds) before timeout (default 90 minutes)"
+        },
+        "poke_interval": {
+          "type": "integer",
+          "default": 300,
+          "description": "Interval between checks in seconds (default 5 minutes)"
+        },
+        "deferrable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether the sensor can be deferred"
+        },
+        "soft_fail": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether to soft fail on timeout"
+        }
+      },
+      "additionalProperties": false
+    },
+    "adf_sensor_trigger_params": {
+      "type": "object",
+      "properties": {
+        "warning_timeout": {
+          "type": "integer",
+          "default": 2700,
+          "description": "Time (in seconds) before warning (default 45 minutes)"
+        },
+        "timeout": {
+          "type": "integer",
+          "default": 5400,
+          "description": "Time (in seconds) before timeout (default 90 minutes)"
+        },
+        "poke_interval": {
+          "type": "integer",
+          "default": 300,
+          "description": "Interval between checks in seconds (default 5 minutes)"
+        },
+        "deferrable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether the sensor can be deferred"
+        },
+        "soft_fail": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether to soft fail on timeout"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
